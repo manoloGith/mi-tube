@@ -8,6 +8,11 @@ on:
         description: "Probar también en el Android virtual"
         type: boolean
         default: true
+      guion:
+        description: "Qué se prueba en él: probar (toda la app) o enlaces"
+        type: choice
+        options: [probar, enlaces]
+        default: probar
 
 permissions:
   contents: read
@@ -61,4 +66,4 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: bash .github/probar.sh
+          script: bash .github/${{ inputs.guion }}.sh
