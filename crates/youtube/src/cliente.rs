@@ -247,6 +247,11 @@ impl Cliente {
         Err(Error::SesionCaducada)
     }
 
+    /// YouTube's answer as it comes, to find out what has changed.
+    pub fn crudo(&self, ruta: &str, cuerpo: Value) -> Result<Value> {
+        self.consultar(ruta, cuerpo)
+    }
+
     pub fn abrir(&self, origen: &Origen) -> Result<Pagina> {
         let cuerpo = match origen {
             Origen::Pagina(id) => json!({ "browseId": id }),
