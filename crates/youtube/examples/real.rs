@@ -44,7 +44,7 @@ fn main() {
     }
     mirar("sugerencias", c.sugerencias("telesc").map(|s| format!("{s:?}")).map_err(|e| e.to_string()));
     let ficha = c.ficha("aqz-KE-bpKQ").map_err(|e| e.to_string());
-    mirar("ficha", ficha.map(|f| format!("canal {}, {} relacionados", f.canal_id, f.relacionados.len())));
+    mirar("ficha", ficha.map(|f| format!("«{}», canal {}, {} relacionados", f.titulo, f.canal_id, f.relacionados.len())));
     mirar("lista", abrir(Origen::Pagina("VLPLrAXtmErZgOeiKm4sgNOknGvNjby9efdf".into())));
     let _ = std::fs::remove_dir_all(datos);
     std::process::exit(fallos.min(1));

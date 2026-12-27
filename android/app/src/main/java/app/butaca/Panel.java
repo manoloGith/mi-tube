@@ -290,6 +290,10 @@ final class Panel {
             if (este != turno || r.has("error")) {
                 return;
             }
+            // In case the video itself cannot be opened.
+            if (info == null && !r.optString("titulo").isEmpty()) {
+                titulo.setText(r.optString("titulo"));
+            }
             valoracion = r.optInt("valoracion");
             suscrito = r.optBoolean("suscrito");
             if (!r.optString("canal_id").isEmpty()) {

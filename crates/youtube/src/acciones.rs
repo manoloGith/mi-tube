@@ -95,6 +95,7 @@ impl Cliente {
                 }
             });
         });
+        recorrer(&v, "videoMetadataRenderer", &mut |m| f.titulo = texto(&m["title"]));
         f.relacionados = lector::pagina(&v).videos;
         f.relacionados.retain(|r| r.id != video);
         Ok(f)

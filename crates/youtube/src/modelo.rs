@@ -66,6 +66,7 @@ pub enum Valoracion {
 
 #[derive(Clone, Debug, Default)]
 pub struct Ficha {
+    pub titulo: String,
     pub valoracion: Valoracion,
     pub suscrito: bool,
     pub canal_id: String,

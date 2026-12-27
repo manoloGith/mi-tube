@@ -42,7 +42,7 @@ fn responder(c: &Cliente, accion: &str, d: &Value) -> Result<Value> {
                     Valoracion::NoMeGusta => -1,
                     Valoracion::Ninguna => 0,
                 },
-                "suscrito": f.suscrito, "canal_id": f.canal_id, "relacionados": relacionados,
+                "titulo": f.titulo, "suscrito": f.suscrito, "canal_id": f.canal_id, "relacionados": relacionados,
             })
         }
         "valorar" => {

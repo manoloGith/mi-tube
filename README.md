@@ -17,7 +17,17 @@ Hace falta Android 8 o posterior y un procesador de 64 bits.
 - **Cuenta:** en *Cuenta › Conectar mi cuenta* aparece un código para escribir en la página de Google. La contraseña nunca pasa por la app. El permiso figura como «YouTube en la tele» y se puede retirar desde la app o en [myaccount.google.com/connections](https://myaccount.google.com/connections).
 - **Enlaces:** en *Cuenta › Abrir el ajuste de Android*, activa «Abrir enlaces admitidos» y añade las direcciones de la lista. También se puede compartir un enlace con Butaca desde cualquier app.
 - **Tele:** toca el icono de la tele y elige una. No hay que instalar nada en ella.
-- **Teclado** (DeX o tableta): `/` busca, `F5` actualiza y `Esc` vuelve. En el reproductor, espacio pausa, las flechas mueven 10 segundos y `N` pasa al siguiente.
+- **Teclado** (DeX o tableta): `/` busca, `F5` actualiza y `Esc` vuelve. En el reproductor: espacio pausa, las flechas mueven 10 segundos, `0`–`9` saltan a esa parte, `F` pantalla completa, `C` subtítulos, `M` silencio, `N` y `P` siguiente y anterior.
+
+### Funciones
+
+- **Inicio:** tu portada, música, juegos, noticias, deportes y directos.
+- **Cada vídeo** (tres puntos o botón derecho): ver más tarde, guardar en una lista, ir al canal, ver en la tele, compartir y «No me interesa».
+- **Canales:** vídeos, directos, Shorts y listas, y suscribirse.
+- **Reproductor:** subtítulos (también automáticos y traducidos), calidad, velocidad, idioma del audio, solo audio, capítulos, miniaturas al buscar, repetir, temporizador, encaje de la imagen, estadísticas, ventana flotante y segundo plano.
+- **Bajo el vídeo:** Me gusta y No me gusta, recomendaciones, comentarios con respuestas y chat en directo. Mantener pulsada una recomendación la añade a la cola.
+- **Gestos:** doble toque para mover 10 segundos, mantener pulsado para ir al doble de velocidad, pellizcar para llenar la pantalla y, a pantalla completa, deslizar a la izquierda para el brillo y a la derecha para el volumen.
+- **SponsorBlock:** eliges qué partes se saltan.
 
 ### En la tele
 
@@ -45,7 +55,7 @@ YouTube cambia a menudo. Según lo que falle:
 - `crates/app`: interfaz en Slint y unión de todo.
 - `android`: reproductor (Media3) y extracción de vídeos (NewPipeExtractor), en Java.
 
-La cuenta solo se usa para leer tus listas. La reproducción es anónima, así que lo que veas aquí no se añade a tu historial de YouTube. Para saltar patrocinios se consulta [SponsorBlock](https://sponsor.ajay.app), que no recibe qué vídeo es.
+El vídeo se descarga siempre sin la cuenta. Con ella se leen tus listas, se guardan tus acciones y se anota lo que ves en tu historial, salvo en modo incógnito. Además se consulta [SponsorBlock](https://sponsor.ajay.app), que no recibe qué vídeo es, y [Return YouTube Dislike](https://returnyoutubedislike.com), que sí lo recibe, para estimar los «No me gusta».
 
 ```sh
 cargo test                                            # pruebas

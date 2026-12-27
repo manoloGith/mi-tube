@@ -349,13 +349,17 @@ export component Ventana inherits Window {
                 alignment: start;
                 Boton { texto: root.canal-suscrito ? "Suscrito" : "Suscribirse"; principal: !root.canal-suscrito; pulsado => { root.suscribir(); } }
             }
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: start;
-                for t[i] in ["Vídeos", "Directos", "Shorts", "Listas"]: Filtro {
-                    texto: t;
-                    activo: root.canal-pestana == i;
-                    pulsado => { root.elegir-pestana(i); }
+            Flickable {
+                height: 40px;
+                content-width: pestanas-canal.preferred-width;
+                pestanas-canal := HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    for t[i] in ["Vídeos", "Directos", "Shorts", "Listas"]: Filtro {
+                        texto: t;
+                        activo: root.canal-pestana == i;
+                        pulsado => { root.elegir-pestana(i); }
+                    }
                 }
             }
         }
