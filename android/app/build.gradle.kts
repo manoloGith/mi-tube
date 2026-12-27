@@ -14,7 +14,7 @@ android {
         targetSdk = 35
         versionCode = System.getenv("BUTACA_VERSION")?.toInt() ?: 1
         versionName = "0.1.${versionCode}"
-        ndk { abiFilters += "arm64-v8a" }
+        ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
     }
 
     signingConfigs {
