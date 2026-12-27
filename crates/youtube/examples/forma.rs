@@ -47,7 +47,9 @@ fn main() {
     c.pedir_codigo().unwrap();
     for (ruta, cuerpo) in [
         ("search", json!({ "query": "telescopio" })),
-        ("search", json!({ "query": "nasa canal lista de reproducción" })),
+        ("search", json!({ "query": "telescopio", "params": "EgIQAQ==" })),
+        ("search", json!({ "query": "telescopio", "params": "EgIQAg==" })),
+        ("search", json!({ "query": "telescopio", "params": "EgIQAw==" })),
         ("browse", json!({ "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ" })),
     ] {
         println!("FORMA {ruta} {cuerpo}");
@@ -61,6 +63,11 @@ fn main() {
         let mut n = BTreeMap::new();
         contar(&v, &mut n);
         println!("FORMA {n:?}");
+        let p = butaca_youtube::lector::pagina(&v);
+        println!("FORMA se leen {} vídeos y {} listas, sigue: {}", p.videos.len(), p.colecciones.len(), p.siguiente.is_some());
+        let mut titulos = Vec::new();
+        primeras(&v, "shelfHeaderRenderer", &mut titulos);
+        println!("FORMA estantes {}", serde_json::to_string(&titulos).unwrap().chars().take(900).collect::<String>());
         for clave in ["tileRenderer", "compactVideoRenderer", "videoRenderer", "lockupViewModel"] {
             let mut fichas = Vec::new();
             primeras(&v, clave, &mut fichas);
