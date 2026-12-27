@@ -17,7 +17,7 @@ abrir "https://www.youtube.com/@NASA"
 sleep 15; foto canal
 abrir "https://youtu.be/aqz-KE-bpKQ?t=30"
 sleep 25; foto video
-adb shell input swipe 300 1800 300 900 400; sleep 3; foto video-abajo
+adb shell input swipe 150 560 150 260 400; sleep 3; foto video-abajo
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 5; foto video-apaisado
 adb shell settings put system user_rotation 0; sleep 2

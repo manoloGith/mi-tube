@@ -33,10 +33,14 @@ tocar() {
   adb shell am force-stop app.butaca; adb shell am force-stop com.google.android.youtube
   adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/$1.html"
   sleep 12; foto "chrome-$1-$2"
-  adb shell input tap 500 1200; sleep 8
+  adb shell input tap 150 300; sleep 8
   echo "VER $2, tras tocar $1: $(delante)"; foto "tras-$1-$2"
 }
-android() { echo "VER $1, Android elige: $(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'https://www.youtube.com/watch?v=aqz-KE-bpKQ'" | tail -1)"; }
+android() {
+  adb shell am force-stop app.butaca; adb shell am force-stop com.google.android.youtube; adb shell input keyevent KEYCODE_HOME
+  adb shell am start -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'https://www.youtube.com/watch?v=aqz-KE-bpKQ'"
+  sleep 6; echo "VER $1, enlace suelto: $(delante)"
+}
 android con-oficial
 tocar normal con-oficial
 adb shell pm set-app-links-allowed --user 0 --package com.google.android.youtube false
