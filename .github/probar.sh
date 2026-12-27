@@ -1,14 +1,15 @@
 #!/bin/bash
 # Abre la app en el emulador y deja en el registro las capturas, en base64, y los fallos.
 # No se usa "am start -W": espera para siempre a las pantallas que se cierran solas.
-adb() { timeout 60 command adb "$@"; }
+ADB=$(command -v adb)
+adb() { timeout 60 "$ADB" "$@"; }
 foto() {
   adb exec-out screencap -p > /tmp/foto.png
   convert /tmp/foto.png -resize 340x340 -quality 55 "/tmp/$1.jpg"
   echo "FOTO $1 $(base64 -w0 "/tmp/$1.jpg") FIN"
 }
 abrir() { adb shell am start -a android.intent.action.VIEW -d "'$1'" app.butaca; }
-timeout 200 adb install -r android/app/build/outputs/apk/release/app-release.apk
+timeout 200 "$ADB" install -r android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
 adb shell am start -n app.butaca/android.app.NativeActivity
 sleep 12; foto inicio
