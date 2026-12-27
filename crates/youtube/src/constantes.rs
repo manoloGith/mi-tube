@@ -4,6 +4,9 @@
 //! <https://github.com/yuliskov/MediaServiceCore> (`innertube/utils/Constants.kt`,
 //! `browse/v2/BrowseApiHelper.kt` and `app/models/ClientData.java`).
 
+pub const SITIO: &str = "https://www.youtube.com";
+pub const SUGERENCIAS: &str = "https://suggestqueries.google.com/complete/search";
+
 pub const CLIENTE: &str = "TVHTML5";
 pub const CLIENTE_NUMERO: &str = "7";
 pub const VERSION: &str = "7.20260901.15.00";
@@ -15,6 +18,19 @@ pub const HISTORIAL: &str = "FEhistory";
 pub const VER_MAS_TARDE: &str = "VLWL";
 pub const ME_GUSTA: &str = "VLLL";
 pub const MIS_LISTAS: &str = "FEplaylist_aggregation";
+
+pub const MUSICA: &str = "FEtopics_music";
+pub const JUEGOS: &str = "FEtopics_gaming";
+pub const NOTICIAS: &str = "FEtopics_news";
+pub const DEPORTES: &str = "FEtopics_sports";
+pub const DIRECTOS: &str = "FEtopics_live";
+pub const CINE: &str = "FEtopics_movies";
+
+/// Tabs of a channel.
+pub const CANAL_VIDEOS: &str = "EgZ2aWRlb3PyBgQKAjoA";
+pub const CANAL_CORTOS: &str = "EgZzaG9ydHPyBgUKA5oBAA==";
+pub const CANAL_DIRECTOS: &str = "EgdzdHJlYW1z8gYECgJ6AA==";
+pub const CANAL_LISTAS: &str = "EglwbGF5bGlzdHPyBgQKAkIA";
 
 /// Search filters. Without one, Shorts take almost every result.
 pub const SOLO_VIDEOS: &str = "EgIQAQ==";

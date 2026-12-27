@@ -76,8 +76,8 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
     let id = f["contentId"].as_str().unwrap_or("");
 
     match f["contentType"].as_str().unwrap_or("") {
-        "TILE_CONTENT_TYPE_VIDEO" => {
-            let id = orden["watchEndpoint"]["videoId"].as_str().unwrap_or(id);
+        tipo @ ("TILE_CONTENT_TYPE_VIDEO" | "TILE_CONTENT_TYPE_SHORTS") => {
+            let id = orden["watchEndpoint"]["videoId"].as_str().or(orden["reelWatchEndpoint"]["videoId"].as_str()).unwrap_or(id);
             if id.is_empty() || titulo.is_empty() {
                 return;
             }
@@ -87,7 +87,13 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
                 miniatura: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
                 ..Default::default()
             };
-            repartir(&mut lineas, &mut v);
+            completar(f, &mut v);
+            v.corto = tipo.ends_with("SHORTS");
+            if v.corto {
+                v.detalle = lineas.concat().join(" · ");
+            } else {
+                repartir(&mut lineas, &mut v);
+            }
             for capa in cabecera["thumbnailOverlays"].as_array().into_iter().flatten() {
                 let tiempo = &capa["thumbnailOverlayTimeStatusRenderer"];
                 if tiempo.is_object() {
@@ -119,7 +125,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
                 });
             }
         }
-        // Shorts, search suggestions and promotional tiles are left out on purpose.
+        // Search suggestions and promotional tiles are left out on purpose.
         _ => {}
     }
 }
@@ -145,13 +151,15 @@ fn leer_ficha_nueva(f: &Value, p: &mut Pagina) {
         .collect();
 
     match f["contentType"].as_str().unwrap_or("") {
-        "LOCKUP_CONTENT_TYPE_VIDEO" => {
+        tipo @ ("LOCKUP_CONTENT_TYPE_VIDEO" | "LOCKUP_CONTENT_TYPE_SHORT") => {
             let mut v = Video {
                 id: id.into(),
                 titulo,
                 miniatura: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
                 ..Default::default()
             };
+            completar(f, &mut v);
+            v.corto = tipo.ends_with("SHORT");
             repartir(&mut lineas, &mut v);
             recorrer(&f["contentImage"], "thumbnailBadgeViewModel", &mut |b| {
                 let t = texto(&b["text"]);
@@ -184,6 +192,20 @@ fn leer_ficha_nueva(f: &Value, p: &mut Pagina) {
         }
         _ => {}
     }
+}
+
+/// What the card's menu knows: the channel, and how to say "not interested".
+fn completar(f: &Value, v: &mut Video) {
+    recorrer(f, "browseId", &mut |b| {
+        if let Some(id) = b.as_str().filter(|b| v.canal_id.is_empty() && b.starts_with("UC")) {
+            v.canal_id = id.into();
+        }
+    });
+    recorrer(f, "feedbackToken", &mut |t| {
+        if let Some(t) = t.as_str().filter(|_| v.testigo.is_empty()) {
+            v.testigo = t.into();
+        }
+    });
 }
 
 /// The channel comes first, sometimes on a line of its own and sometimes followed by the rest.
@@ -246,7 +268,7 @@ fn continuacion(v: &Value, de_estante: bool) -> Option<String> {
     None
 }
 
-fn recorrer<'a>(v: &'a Value, clave: &str, f: &mut dyn FnMut(&'a Value)) {
+pub(crate) fn recorrer<'a>(v: &'a Value, clave: &str, f: &mut dyn FnMut(&'a Value)) {
     match v {
         Value::Object(o) => {
             for (k, hijo) in o {
@@ -262,7 +284,7 @@ fn recorrer<'a>(v: &'a Value, clave: &str, f: &mut dyn FnMut(&'a Value)) {
 }
 
 /// Texts come as a plain string, as `simpleText`, as `content` or split into `runs`.
-fn texto(v: &Value) -> String {
+pub(crate) fn texto(v: &Value) -> String {
     if let Some(t) = v.as_str().or(v["simpleText"].as_str()).or(v["content"].as_str()) {
         return t.trim().into();
     }

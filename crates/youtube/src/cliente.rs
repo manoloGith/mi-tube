@@ -1,3 +1,4 @@
+use crate::acciones::Seguimiento;
 use crate::constantes as c;
 use crate::error::{Error, Result};
 use crate::modelo::{Coleccion, Destino, Origen, Pagina};
@@ -26,15 +27,16 @@ pub enum Espera {
 }
 
 pub struct Cliente {
-    agente: ureq::Agent,
-    base: String,
+    pub(crate) agente: ureq::Agent,
+    pub(crate) base: String,
+    pub(crate) seguimiento: Mutex<Seguimiento>,
     pub almacen: Almacen,
     turno: Mutex<()>,
 }
 
 impl Cliente {
     pub fn nuevo(directorio: &Path) -> Self {
-        Self::con_direccion(directorio, "https://www.youtube.com")
+        Self::con_direccion(directorio, c::SITIO)
     }
 
     /// `base` replaces youtube.com, for tests.
@@ -46,7 +48,7 @@ impl Cliente {
             .proxy(None)
             .build()
             .into();
-        Self { agente, base: base.into(), almacen: Almacen::abrir(directorio), turno: Mutex::new(()) }
+        Self { agente, base: base.into(), seguimiento: Mutex::default(), almacen: Almacen::abrir(directorio), turno: Mutex::new(()) }
     }
 
     // ---- Signing in ----
@@ -151,7 +153,7 @@ impl Cliente {
     }
 
     /// `None` when nobody has signed in.
-    fn acceso(&self, rechazado: Option<&str>) -> Result<Option<String>> {
+    pub(crate) fn acceso(&self, rechazado: Option<&str>) -> Result<Option<String>> {
         // One renewal at a time, even with several requests in flight.
         let _turno = self.turno.lock().unwrap();
         for intento in 0..2 {
@@ -207,7 +209,7 @@ impl Cliente {
 
     // ---- Contents ----
 
-    fn consultar(&self, ruta: &str, mut cuerpo: Value) -> Result<Value> {
+    pub(crate) fn consultar(&self, ruta: &str, mut cuerpo: Value) -> Result<Value> {
         let s = self.almacen.leer();
         cuerpo["context"] = json!({
             "client": {

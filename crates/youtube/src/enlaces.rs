@@ -41,7 +41,7 @@ fn es_video(id: &str) -> bool {
     id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
 }
 
-fn descifrar(t: &str) -> String {
+pub(crate) fn descifrar(t: &str) -> String {
     let mut salida = Vec::with_capacity(t.len());
     let mut bytes = t.bytes();
     while let Some(b) = bytes.next() {

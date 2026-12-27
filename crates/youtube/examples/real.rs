@@ -1,6 +1,6 @@
 //! Checks against the real YouTube, without an account, whether the crate still understands it.
 
-use butaca_youtube::{Cliente, Destino, Origen};
+use butaca_youtube::{Cliente, Destino, Origen, Pestana, Seccion};
 
 fn main() {
     let datos = std::env::temp_dir().join(format!("butaca-real-{}", std::process::id()));
@@ -35,6 +35,16 @@ fn main() {
     if let Ok(Destino::Abrir(o)) = canal {
         mirar("canal", abrir(o));
     }
+    for (que, t) in [("vídeos", Pestana::Videos), ("directos", Pestana::Directos), ("cortos", Pestana::Cortos), ("listas", Pestana::Listas)] {
+        let r = c.canal("UCLA_DiR1FfKNvjuUpBHmylQ", t).map_err(|e| e.to_string());
+        mirar(&format!("canal, {que}"), r.map(|p| format!("{} vídeos, {} listas, suscrito: {:?}, sigue: {}", p.videos.len(), p.colecciones.len(), p.suscrito, p.siguiente.is_some())));
+    }
+    for s in [Seccion::Musica, Seccion::Juegos, Seccion::Noticias, Seccion::Deportes, Seccion::Directos, Seccion::Cine] {
+        mirar(&format!("sección {s:?}"), c.seccion(s).map_err(|e| e.to_string()).and_then(algo));
+    }
+    mirar("sugerencias", c.sugerencias("telesc").map(|s| format!("{s:?}")).map_err(|e| e.to_string()));
+    let ficha = c.ficha("aqz-KE-bpKQ").map_err(|e| e.to_string());
+    mirar("ficha", ficha.map(|f| format!("canal {}, {} relacionados", f.canal_id, f.relacionados.len())));
     mirar("lista", abrir(Origen::Pagina("VLPLrAXtmErZgOeiKm4sgNOknGvNjby9efdf".into())));
     let _ = std::fs::remove_dir_all(datos);
     std::process::exit(fallos.min(1));

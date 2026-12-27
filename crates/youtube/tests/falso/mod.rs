@@ -26,6 +26,7 @@ pub fn ficha(id: &str, titulo: &str, canal: &str, detalle: &[&str], duracion: &s
             { "lineRenderer": { "items": trozos } },
         ] } },
         "onSelectCommand": { "watchEndpoint": { "videoId": id } },
+        "menu": [{ "feedbackEndpoint": { "feedbackToken": format!("NO-{id}") } }, { "browseEndpoint": { "browseId": "UColla" } }],
     } })
 }
 
@@ -116,12 +117,37 @@ fn responder(ruta: &str, cuerpo: &str) -> (u16, String) {
             }
             (Some("FEplaylist_aggregation"), _) => json!({ "gridRenderer": { "items": [
                 lista("WL", "Watch later", ""), lista("PLviaje", "Viaje a Asturias", "12 vídeos"), lista("PLcocina", "Cocina de los domingos", "48 vídeos")] } }),
+            (Some("UColla"), _) => json!({
+                "channelHeaderRenderer": { "title": { "simpleText": "La Olla Lenta" }, "subscribeButtonRenderer": { "subscribed": true } },
+                "contents": estante(if v["params"].is_null() { videos() } else { vec![videos().remove(1)] }) }),
             (Some(_), _) => json!({ "contents": { "sectionListRenderer": {
                 "contents": [estante(videos()), estante(vec![videos().remove(0)])], "continuations": continuacion("MAS") } } }),
             (_, Some("MAS")) => json!({ "continuationContents": { "sectionListContinuation": { "contents": [estante(vec![
                 ficha("vid00000005", "Pan de masa madre sin amasar", "La Olla Lenta", &["9,1 mil visualizaciones"], "12:20", 0)])] } } }),
             _ => json!({ "gridContinuation": { "items": [videos().remove(1)] } }),
         }),
+        "/youtubei/v1/like/like" | "/youtubei/v1/like/removelike" | "/youtubei/v1/subscription/subscribe" | "/youtubei/v1/feedback"
+        | "/youtubei/v1/playlist/create" => bien(json!({})),
+        "/youtubei/v1/browse/edit_playlist" => bien(json!({ "status": if v["playlistId"] == "WL" { "STATUS_SUCCEEDED" } else { "STATUS_FAILED" } })),
+        "/youtubei/v1/playlist/get_add_to_playlist" => bien(json!({ "contents": [
+            { "playlistAddToOptionRenderer": { "playlistId": "WL", "title": { "simpleText": "Ver más tarde" }, "containsSelectedVideos": "ALL" } },
+            { "playlistAddToOptionRenderer": { "playlistId": "PLviaje", "title": { "simpleText": "Viaje a Asturias" }, "containsSelectedVideos": "NONE" } }] })),
+        "/youtubei/v1/next" => bien(json!({
+            "likeButtonRenderer": { "target": { "videoId": v["videoId"] }, "likeStatus": "LIKE" },
+            "videoOwnerRenderer": { "subscribeButton": { "subscribeButtonRenderer": { "channelId": "UColla", "subscribed": true } } },
+            "resultados": videos() })),
+        "/youtubei/v1/player" => bien(json!({ "playbackTracking": { "videostatsWatchtimeUrl": {
+            "baseUrl": "https://s.youtube.com/api/stats/watchtime?cl=1&ei=EI1&vm=VM%3D&of=OF1&len=5" } } })),
+        "/api/stats/playback" | "/api/stats/watchtime" => (204, String::new()),
+        "/sugerencias" => (200, r#"["coci",["cocido madrileño","cocina fácil"],[],{}]"#.into()),
+        "/youtubei/v1/live_chat/get_live_chat" => bien(json!({ "continuationContents": { "liveChatContinuation": {
+            "continuations": [{ "invalidationContinuationData": { "timeoutMs": 10000, "continuation": "CHAT-2" } }],
+            "actions": [
+                { "addChatItemAction": { "item": { "liveChatTextMessageRenderer": { "id": "1", "authorName": { "simpleText": "Ana" },
+                    "message": { "runs": [{ "text": "Hola " }, { "emoji": { "emojiId": "👋" } }, { "emoji": { "isCustomEmoji": true, "shortcuts": [":ola:"] } }] },
+                    "authorBadges": [{ "liveChatAuthorBadgeRenderer": { "icon": { "iconType": "MODERATOR" } } }] } } } },
+                { "addChatItemAction": { "item": { "liveChatPaidMessageRenderer": { "id": "2", "authorName": { "simpleText": "Luis" }, "purchaseAmountText": { "simpleText": "5,00 €" } } } } },
+                { "addChatItemAction": { "item": { "liveChatPlaceholderItemRenderer": { "id": "3" } } } } ] } } })),
         _ => (404, "{}".into()),
     }
 }

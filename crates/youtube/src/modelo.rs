@@ -1,3 +1,5 @@
+use crate::constantes as c;
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Video {
     pub id: String,
@@ -10,6 +12,10 @@ pub struct Video {
     pub directo: bool,
     /// Percentage already watched, 0 to 100.
     pub visto: u8,
+    pub canal_id: String,
+    /// To say "not interested". Only recommendations bring it.
+    pub testigo: String,
+    pub corto: bool,
 }
 
 /// What to ask YouTube for in order to open a list or a channel.
@@ -33,6 +39,8 @@ pub struct Pagina {
     pub videos: Vec<Video>,
     pub colecciones: Vec<Coleccion>,
     pub siguiente: Option<String>,
+    /// Only on channels.
+    pub suscrito: Option<bool>,
 }
 
 /// Where a YouTube link leads, other than to a video.
@@ -42,4 +50,90 @@ pub enum Destino {
     Abrir(Origen),
     Busqueda(String),
     Portada,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Valoracion {
+    #[default]
+    Ninguna,
+    MeGusta,
+    NoMeGusta,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Ficha {
+    pub valoracion: Valoracion,
+    pub suscrito: bool,
+    pub canal_id: String,
+    pub relacionados: Vec<Video>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ListaPropia {
+    pub id: String,
+    pub titulo: String,
+    pub contiene: bool,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct ChatDirecto {
+    pub mensajes: Vec<Mensaje>,
+    pub siguiente: Option<String>,
+    pub espera: std::time::Duration,
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mensaje {
+    pub id: String,
+    pub autor: String,
+    pub texto: String,
+    /// Money of a paid message.
+    pub importe: String,
+    pub propietario: bool,
+    pub moderador: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Pestana {
+    #[default]
+    Inicio,
+    Videos,
+    Directos,
+    Cortos,
+    Listas,
+}
+
+impl Pestana {
+    pub(crate) fn parametros(self) -> Option<&'static str> {
+        match self {
+            Pestana::Inicio => None,
+            Pestana::Videos => Some(c::CANAL_VIDEOS),
+            Pestana::Directos => Some(c::CANAL_DIRECTOS),
+            Pestana::Cortos => Some(c::CANAL_CORTOS),
+            Pestana::Listas => Some(c::CANAL_LISTAS),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Seccion {
+    Musica,
+    Juegos,
+    Noticias,
+    Deportes,
+    Directos,
+    Cine,
+}
+
+impl Seccion {
+    pub(crate) fn pagina(self) -> &'static str {
+        match self {
+            Seccion::Musica => c::MUSICA,
+            Seccion::Juegos => c::JUEGOS,
+            Seccion::Noticias => c::NOTICIAS,
+            Seccion::Deportes => c::DEPORTES,
+            Seccion::Directos => c::DIRECTOS,
+            Seccion::Cine => c::CINE,
+        }
+    }
 }
