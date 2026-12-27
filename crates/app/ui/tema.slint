@@ -1,0 +1,99 @@
+export global Tema {
+    out property <color> fondo: #14110f;
+    out property <color> alzado: #211c19;
+    out property <color> borde: #372f2a;
+    out property <color> texto: #f6efe8;
+    out property <color> tenue: #b3a69b;
+    out property <color> acento: #ffb454;
+    out property <color> sobre-acento: #2a1800;
+    out property <color> directo: #e5484d;
+}
+
+export component Icono inherits Image {
+    width: 24px;
+    height: 24px;
+    colorize: Tema.texto;
+}
+
+export component BotonIcono inherits Rectangle {
+    in property <image> icono;
+    in property <string> nombre;
+    in property <color> tinte: Tema.texto;
+    callback pulsado;
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    background: zona.pressed || zona.has-hover ? Tema.borde : transparent;
+    accessible-role: button;
+    accessible-label: nombre;
+    accessible-action-default => { root.pulsado(); }
+    Icono { source: root.icono; colorize: root.tinte; }
+    zona := TouchArea { clicked => { root.pulsado(); } }
+}
+
+export component Boton inherits Rectangle {
+    in property <string> texto;
+    in property <bool> principal;
+    in property <bool> activo: true;
+    callback pulsado;
+    min-height: 48px;
+    border-radius: 12px;
+    background: principal ? Tema.acento : Tema.borde;
+    opacity: !activo ? 0.45 : zona.pressed ? 0.75 : 1;
+    accessible-role: button;
+    accessible-label: texto;
+    accessible-enabled: activo;
+    accessible-action-default => { root.pulsado(); }
+    HorizontalLayout {
+        padding: 12px;
+        padding-left: 18px;
+        padding-right: 18px;
+        Text {
+            text: root.texto;
+            color: root.principal ? Tema.sobre-acento : Tema.texto;
+            font-size: 16px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+    zona := TouchArea { enabled: root.activo; clicked => { root.pulsado(); } }
+}
+
+export component Campo inherits Rectangle {
+    in property <string> indicacion;
+    in-out property <string> texto <=> entrada.text;
+    in property <InputType> tipo;
+    callback aceptado(string);
+    height: 48px;
+    border-radius: 12px;
+    background: Tema.alzado;
+    border-width: 1.5px;
+    border-color: entrada.has-focus ? Tema.acento : Tema.borde;
+    forward-focus: entrada;
+    clip: true;
+    Text {
+        x: 16px;
+        width: parent.width - 32px;
+        text: root.indicacion;
+        visible: entrada.text == "";
+        color: Tema.tenue;
+        font-size: 16px;
+        overflow: elide;
+    }
+    entrada := TextInput {
+        x: 16px;
+        width: parent.width - 32px;
+        height: 100%;
+        vertical-alignment: center;
+        single-line: true;
+        input-type: root.tipo;
+        color: Tema.texto;
+        selection-background-color: Tema.acento;
+        selection-foreground-color: Tema.sobre-acento;
+        font-size: 16px;
+        accessible-label: root.indicacion;
+        accepted => { root.aceptado(self.text); self.clear-focus(); }
+    }
+}

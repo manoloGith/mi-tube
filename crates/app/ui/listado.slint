@@ -1,0 +1,224 @@
+import { ListView, ScrollView } from "std-widgets.slint";
+import { Tema, Icono, Boton } from "tema.slint";
+
+export enum Clase { video, coleccion, mas }
+
+export struct Fila {
+    clase: Clase,
+    clave: string,
+    titulo: string,
+    linea: string,
+    detalle: string,
+    duracion: string,
+    directo: bool,
+    visto: float,
+    imagen: image,
+}
+
+export struct Pantalla {
+    titulo: string,
+    filas: [Fila],
+    // The collections come first.
+    colecciones: int,
+    cargando: bool,
+    aviso: string,
+    pide-cuenta: bool,
+}
+
+component Video inherits Rectangle {
+    in property <Fila> fila;
+    callback pulsado;
+    height: caja.preferred-height;
+    background: zona.pressed ? Tema.alzado : transparent;
+    accessible-role: list-item;
+    accessible-label: fila.titulo + ". " + fila.linea + ". " + fila.duracion;
+    accessible-action-default => { root.pulsado(); }
+    caja := VerticalLayout {
+        width: 100%;
+        padding-bottom: 20px;
+        spacing: 10px;
+        Rectangle {
+            height: self.width * 9 / 16;
+            background: Tema.alzado;
+            clip: true;
+            Image { source: root.fila.imagen; width: 100%; height: 100%; image-fit: cover; }
+            if root.fila.duracion != "": Rectangle {
+                x: parent.width - self.width - 8px;
+                y: parent.height - self.height - 10px;
+                width: tiempo.preferred-width + 12px;
+                height: 22px;
+                border-radius: 5px;
+                background: root.fila.directo ? Tema.directo : #000000cc;
+                tiempo := Text { text: root.fila.duracion; color: white; font-size: 13px; font-weight: 600; }
+            }
+            if root.fila.visto > 0: Rectangle {
+                x: 0;
+                y: parent.height - 4px;
+                width: parent.width * root.fila.visto;
+                height: 4px;
+                background: Tema.acento;
+            }
+        }
+        VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 4px;
+            Text { text: root.fila.titulo; color: Tema.texto; font-size: 17px; font-weight: 600; wrap: word-wrap; }
+            Text { text: root.fila.linea; color: Tema.tenue; font-size: 14px; overflow: elide; }
+            if root.fila.detalle != "": Text { text: root.fila.detalle; color: Tema.tenue; font-size: 14px; overflow: elide; }
+        }
+    }
+    zona := TouchArea { clicked => { root.pulsado(); } }
+}
+
+/// For wide windows: every card of the same height.
+component Tarjeta inherits Rectangle {
+    in property <Fila> fila;
+    callback pulsado;
+    border-radius: 14px;
+    background: zona.pressed || zona.has-hover ? Tema.alzado : transparent;
+    accessible-role: list-item;
+    accessible-label: fila.titulo + ". " + fila.linea + ". " + fila.duracion;
+    accessible-action-default => { root.pulsado(); }
+    foto := Rectangle {
+        x: 6px;
+        y: 6px;
+        width: parent.width - 12px;
+        height: self.width * 9 / 16;
+        border-radius: 10px;
+        clip: true;
+        background: Tema.alzado;
+        Image { source: root.fila.imagen; width: 100%; height: 100%; image-fit: cover; }
+        if root.fila.duracion != "": Rectangle {
+            x: parent.width - self.width - 8px;
+            y: parent.height - self.height - 9px;
+            width: tiempo.preferred-width + 12px;
+            height: 21px;
+            border-radius: 5px;
+            background: root.fila.directo ? Tema.directo : #000000cc;
+            tiempo := Text { text: root.fila.duracion; color: white; font-size: 12px; font-weight: 600; }
+        }
+        if root.fila.visto > 0: Rectangle {
+            x: 0;
+            y: parent.height - 4px;
+            width: parent.width * root.fila.visto;
+            height: 4px;
+            background: Tema.acento;
+        }
+    }
+    VerticalLayout {
+        y: foto.y + foto.height + 8px;
+        x: 10px;
+        width: parent.width - 20px;
+        spacing: 2px;
+        alignment: start;
+        Text { height: min(self.preferred-height, 42px); text: root.fila.titulo; color: Tema.texto; font-size: 15px; font-weight: 600; wrap: word-wrap; overflow: elide; }
+        Text { text: root.fila.linea; color: Tema.tenue; font-size: 13px; overflow: elide; }
+        Text { text: root.fila.detalle; color: Tema.tenue; font-size: 13px; overflow: elide; }
+    }
+    zona := TouchArea { mouse-cursor: pointer; clicked => { root.pulsado(); } }
+}
+
+component Coleccion inherits Rectangle {
+    in property <Fila> fila;
+    callback pulsado;
+    height: 72px;
+    border-radius: 12px;
+    background: zona.pressed || zona.has-hover ? Tema.alzado : transparent;
+    accessible-role: list-item;
+    accessible-label: fila.titulo + ". " + fila.linea;
+    accessible-action-default => { root.pulsado(); }
+    HorizontalLayout {
+        padding: 10px;
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 14px;
+        Rectangle {
+            width: 52px;
+            border-radius: 10px;
+            clip: true;
+            background: Tema.alzado;
+            if root.fila.imagen.width == 0: Icono { source: @image-url("iconos/lista.svg"); colorize: Tema.tenue; }
+            Image { source: root.fila.imagen; width: 100%; height: 100%; image-fit: cover; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            Text { text: root.fila.titulo; color: Tema.texto; font-size: 16px; font-weight: 600; overflow: elide; }
+            if root.fila.linea != "": Text { text: root.fila.linea; color: Tema.tenue; font-size: 14px; overflow: elide; }
+        }
+    }
+    zona := TouchArea { clicked => { root.pulsado(); } }
+}
+
+component Mas inherits Rectangle {
+    callback pulsado;
+    height: 88px;
+    init => { root.pulsado(); }
+    Boton { width: parent.width - 32px; height: 48px; texto: "Cargar más"; pulsado => { root.pulsado(); } }
+}
+
+export component Listado inherits Rectangle {
+    in property <Pantalla> pantalla;
+    in property <string> vacio: "No hay nada por aquí.";
+    callback pulsada(int);
+    callback cargar-mas;
+    callback reintentar;
+    callback conectar;
+
+    property <int> columnas: max(1, floor((root.width - 24px) / 290px));
+    property <int> cuantas: pantalla.filas.length;
+
+    if cuantas > 0 && columnas > 1: vista := ScrollView {
+        property <length> ancho: (root.width - 24px) / root.columnas;
+        property <length> alto-coleccion: 76px;
+        property <length> alto-video: (ancho - 12px) * 9 / 16 + 112px;
+        property <length> inicio-videos: ceil(root.pantalla.colecciones / root.columnas) * alto-coleccion;
+        property <int> videos: root.cuantas - root.pantalla.colecciones;
+        property <int> n: root.cuantas;
+        property <bool> cerca: -self.content-y + self.visible-height > self.content-height - 700px;
+        changed cerca => { if (self.cerca) { root.cargar-mas(); } }
+        changed n => { if (self.cerca) { root.cargar-mas(); } }
+        width: 100%;
+        height: 100%;
+        content-width: root.width;
+        content-height: self.inicio-videos + ceil(self.videos / root.columnas) * self.alto-video + 24px;
+        for fila[i] in root.pantalla.filas: Rectangle {
+            property <int> orden: fila.clase == Clase.coleccion ? i : i - root.pantalla.colecciones;
+            x: 12px + mod(self.orden, root.columnas) * vista.ancho;
+            y: fila.clase == Clase.coleccion ? floor(self.orden / root.columnas) * vista.alto-coleccion : vista.inicio-videos + floor(self.orden / root.columnas) * vista.alto-video;
+            width: vista.ancho;
+            height: fila.clase == Clase.coleccion ? vista.alto-coleccion : vista.alto-video;
+            if fila.clase == Clase.video: Tarjeta { width: 100%; height: parent.height - 8px; fila: fila; pulsado => { root.pulsada(i); } }
+            if fila.clase == Clase.coleccion: Coleccion { width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
+            if fila.clase == Clase.mas: Boton { width: parent.width - 32px; height: 48px; texto: "Cargar más"; pulsado => { root.cargar-mas(); } }
+        }
+    }
+    if cuantas > 0 && columnas == 1: ListView {
+        width: 100%;
+        height: 100%;
+        for fila[i] in root.pantalla.filas: Rectangle {
+            width: root.width;
+            height: fila.clase == Clase.video ? v.height : fila.clase == Clase.coleccion ? 72px : 88px;
+            v := Video { visible: fila.clase == Clase.video; width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
+            if fila.clase == Clase.coleccion: Coleccion { width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
+            if fila.clase == Clase.mas: Mas { width: 100%; pulsado => { root.cargar-mas(); } }
+        }
+    }
+    if cuantas == 0: VerticalLayout {
+        alignment: center;
+        x: max(0px, (root.width - self.width) / 2);
+        width: min(root.width, 480px);
+        padding: 32px;
+        spacing: 18px;
+        Text {
+            text: root.pantalla.cargando ? "Cargando…" : root.pantalla.aviso != "" ? root.pantalla.aviso : root.vacio;
+            color: Tema.tenue;
+            font-size: 16px;
+            horizontal-alignment: center;
+            wrap: word-wrap;
+        }
+        if root.pantalla.pide-cuenta: Boton { texto: "Conectar mi cuenta"; principal: true; pulsado => { root.conectar(); } }
+        if root.pantalla.aviso != "" && !root.pantalla.pide-cuenta: Boton { texto: "Reintentar"; pulsado => { root.reintentar(); } }
+    }
+}

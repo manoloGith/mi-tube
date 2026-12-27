@@ -1,0 +1,13 @@
+[package]
+name = "butaca-tele"
+description = "Envía vídeos a cualquier tele de la red, por Google Cast o DLNA"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ureq = "3"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+serde_json = "1"
+roxmltree = "0.21"

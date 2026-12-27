@@ -1,0 +1,16 @@
+[package]
+name = "butaca-youtube"
+description = "Todo lo que depende de YouTube. Si YouTube cambia, se actualiza solo este crate."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ureq = { version = "3", features = ["json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+regex-lite = "0.1"
+
+[dev-dependencies]
+tiny_http = "0.12"

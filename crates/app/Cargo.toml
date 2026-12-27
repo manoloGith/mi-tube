@@ -1,0 +1,34 @@
+[package]
+name = "butaca"
+description = "Cliente personal de YouTube para Android, en Rust y Slint"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "butaca-escritorio"
+path = "src/main.rs"
+
+[dependencies]
+butaca-youtube = { path = "../youtube" }
+butaca-tele = { path = "../tele" }
+serde_json = "1"
+slint = { version = "1.19", default-features = false, features = ["std", "compat-1-2"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+jni = "0.21"
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["backend-android-activity-06"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "1.19", default-features = false, features = ["backend-winit", "renderer-software"] }
+
+[dev-dependencies]
+tiny_http = "0.12"
+
+[build-dependencies]
+slint-build = "1.19"
