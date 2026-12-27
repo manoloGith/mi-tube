@@ -16,6 +16,11 @@ pub const VER_MAS_TARDE: &str = "VLWL";
 pub const ME_GUSTA: &str = "VLLL";
 pub const MIS_LISTAS: &str = "FEplaylist_aggregation";
 
+/// Search filters. Without one, Shorts take almost every result.
+pub const SOLO_VIDEOS: &str = "EgIQAQ==";
+pub const SOLO_CANALES: &str = "EgIQAg==";
+pub const SOLO_LISTAS: &str = "EgIQAw==";
+
 pub const PERMISOS: &str =
     "http://gdata.youtube.com https://www.googleapis.com/auth/youtube-paid-content";
 pub const CONCESION_DISPOSITIVO: &str = "http://oauth.net/grant_type/device/1.0";

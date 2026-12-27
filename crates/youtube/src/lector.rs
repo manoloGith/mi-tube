@@ -7,7 +7,7 @@ use crate::modelo::{Coleccion, Origen, Pagina, Video};
 use serde_json::Value;
 
 pub fn pagina(v: &Value) -> Pagina {
-    let mut p = Pagina { siguiente: continuacion(v), ..Default::default() };
+    let mut p = Pagina { siguiente: continuacion(v, false), ..Default::default() };
     // YouTube is moving from the first kind of card to the second, page by page.
     recorrer(v, "tileRenderer", &mut |f| leer_ficha(f, &mut p));
     recorrer(v, "lockupViewModel", &mut |f| leer_ficha_nueva(f, &mut p));
@@ -21,6 +21,13 @@ pub fn pagina(v: &Value) -> Pagina {
             p.titulo = texto(&e["title"]);
         }
     });
+    p
+}
+
+/// Search results come in a single shelf, so there the shelf's token is the one that counts.
+pub fn resultados(v: &Value) -> Pagina {
+    let mut p = pagina(v);
+    p.siguiente = p.siguiente.or_else(|| continuacion(v, true));
     p
 }
 
@@ -218,7 +225,7 @@ fn lineas(datos: &Value) -> Vec<Vec<String>> {
 }
 
 /// The page's own "next" token. Each shelf has one too, which only makes that shelf longer.
-fn continuacion(v: &Value) -> Option<String> {
+fn continuacion(v: &Value, de_estante: bool) -> Option<String> {
     let mut nivel = vec![v];
     while !nivel.is_empty() {
         let mut inferior = Vec::new();
@@ -228,7 +235,7 @@ fn continuacion(v: &Value) -> Option<String> {
                     if let Some(t) = o.get("nextContinuationData").and_then(|d| d["continuation"].as_str()) {
                         return Some(t.into());
                     }
-                    inferior.extend(o.iter().filter(|(k, _)| *k != "horizontalListRenderer").map(|(_, v)| v));
+                    inferior.extend(o.iter().filter(|(k, _)| de_estante || *k != "horizontalListRenderer").map(|(_, v)| v));
                 }
                 Value::Array(a) => inferior.extend(a),
                 _ => {}

@@ -94,14 +94,16 @@ fn responder(ruta: &str, cuerpo: &str) -> (u16, String) {
             { "accountItem": { "accountName": { "simpleText": "Otra" }, "isSelected": false } },
             { "accountItem": { "accountName": { "simpleText": "Lucía Prado" }, "isSelected": true } }] })),
         "/youtubei/v1/navigation/resolve_url" => bien(json!({ "endpoint": { "browseEndpoint": { "browseId": "UCresuelto" } } })),
-        "/youtubei/v1/search" => bien(json!({ "contents": { "sectionListRenderer": {
-            "contents": [estante(vec![
+        "/youtubei/v1/search" => bien(json!({ "contents": { "sectionListRenderer": { "contents": [estante(match v["params"].as_str() {
+            Some("EgIQAQ==") => vec![
                 videos().remove(1),
-                lista("PLbusca", "Recetas de cuchara", "La Olla Lenta"),
                 ficha_nueva("SHORT", "vid0000000s", "Un corto", &[("Alguien", "")], ""),
                 ficha_nueva("VIDEO", "vid00000005", "Pan de masa madre sin amasar", &[("La Olla Lenta", ""), ("9,1 K", "9,1 mil visualizaciones"), ("hace 1 a", "hace 1 año")], "12:20"),
-                ficha_nueva("CHANNEL", "UColla", "La Olla Lenta", &[("52 K", "52 mil suscriptores")], ""),
-            ])], "continuations": continuacion("BUSCA-2") } } })),
+            ],
+            Some("EgIQAg==") => vec![ficha_nueva("CHANNEL", "UColla", "La Olla Lenta", &[("52 K", "52 mil suscriptores")], "")],
+            Some("EgIQAw==") => vec![lista("PLbusca", "Recetas de cuchara", "La Olla Lenta")],
+            _ => vec![],
+        })] } } })),
         "/youtubei/v1/browse" => bien(match (v["browseId"].as_str(), v["continuation"].as_str()) {
             (Some("FEsubscriptions"), _) => {
                 let canal = |n: &str, t: &str, nuevo: bool| json!({ "tabRenderer": { "title": n,

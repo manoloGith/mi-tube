@@ -303,12 +303,29 @@ impl Cliente {
             .collect())
     }
 
+    /// Videos, after the few channels and lists that match best.
     pub fn buscar(&self, consulta: &str) -> Result<Pagina> {
-        Ok(lector::pagina(&self.consultar("search", json!({ "query": consulta }))?))
+        let pedir = |filtro: &str| {
+            let v = self.consultar("search", json!({ "query": consulta, "params": filtro }))?;
+            Ok(lector::resultados(&v))
+        };
+        std::thread::scope(|s| {
+            let canales = s.spawn(|| pedir(c::SOLO_CANALES));
+            let listas = s.spawn(|| pedir(c::SOLO_LISTAS));
+            let mut p = pedir(c::SOLO_VIDEOS);
+            for (otra, cuantas) in [(canales, 3), (listas, 3)] {
+                // They are an extra: the search is still good without them.
+                let otra: Result<Pagina> = otra.join().expect("sin fallos internos");
+                if let (Ok(p), Ok(otra)) = (&mut p, otra) {
+                    p.colecciones.extend(otra.colecciones.into_iter().take(cuantas));
+                }
+            }
+            p
+        })
     }
 
     pub fn seguir_buscando(&self, token: &str) -> Result<Pagina> {
-        Ok(lector::pagina(&self.consultar("search", json!({ "continuation": token }))?))
+        Ok(lector::resultados(&self.consultar("search", json!({ "continuation": token }))?))
     }
 
     pub fn nombre_de_cuenta(&self) -> Result<String> {
