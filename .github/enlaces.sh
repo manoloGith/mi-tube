@@ -23,13 +23,25 @@ enlace() { echo "<meta name=viewport content='width=device-width'><a href='$1' s
 enlace "https://www.youtube.com/watch?v=aqz-KE-bpKQ" normal
 enlace "https://youtu.be/aqz-KE-bpKQ" corto
 enlace "https://m.youtube.com/watch?v=aqz-KE-bpKQ" movil
-(cd /tmp/web && python3 -m http.server 8099 > /dev/null 2>&1 &)
+python3 -m http.server 8099 --directory /tmp/web < /dev/null > /dev/null 2>&1 &
+SERVIDOR=$!
+trap "kill $SERVIDOR" EXIT
+adb shell pm grant com.android.chrome android.permission.POST_NOTIFICATIONS
 adb shell "echo 'chrome --disable-fre --no-default-browser-check --no-first-run' > /data/local/tmp/chrome-command-line"
 adb shell am set-debug-app --persistent com.android.chrome
-for p in normal corto movil; do
-  adb shell am force-stop app.butaca
-  adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/$p.html"
-  sleep 14; foto "chrome-$p"
+tocar() {
+  adb shell am force-stop app.butaca; adb shell am force-stop com.google.android.youtube
+  adb shell am start -n com.android.chrome/com.google.android.apps.chrome.Main -a android.intent.action.VIEW -d "http://10.0.2.2:8099/$1.html"
+  sleep 12; foto "chrome-$1-$2"
   adb shell input tap 500 1200; sleep 8
-  echo "VER tras tocar $p: $(delante)"; foto "tras-$p"
-done
+  echo "VER $2, tras tocar $1: $(delante)"; foto "tras-$1-$2"
+}
+android() { echo "VER $1, Android elige: $(adb shell cmd package resolve-activity --brief -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d "'https://www.youtube.com/watch?v=aqz-KE-bpKQ'" | tail -1)"; }
+android con-oficial
+tocar normal con-oficial
+adb shell pm set-app-links-allowed --user 0 --package com.google.android.youtube false
+android oficial-sin-enlaces
+tocar normal oficial-sin-enlaces
+adb shell pm disable-user --user 0 com.google.android.youtube
+android sin-oficial
+for p in normal corto movil; do tocar $p sin-oficial; done
