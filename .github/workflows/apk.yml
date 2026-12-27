@@ -55,6 +55,8 @@ jobs:
 
       - name: Compilar la parte de Rust
         run: |
+          # cargo-ndk anuncia la versión mínima de Android y Slint buscaría esa, que no está instalada.
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-36/android.jar"
           command -v cargo-ndk || cargo install cargo-ndk --version 4.1.2 --locked
           cargo ndk --target arm64-v8a --platform 26 --output-dir android/app/src/main/jniLibs \
             build --release --package butaca --lib
