@@ -7,10 +7,10 @@ use crate::modelo::{Coleccion, Origen, Pagina, Video};
 use serde_json::Value;
 
 pub fn pagina(v: &Value) -> Pagina {
-    let mut p = Pagina { siguiente: continuacion(v, false), ..Default::default() };
+    let mut p = Pagina { siguiente: continuacion(v, false).map(Origen::Continuar), ..Default::default() };
     // YouTube is moving from the first kind of card to the second, page by page.
     recorrer(v, "tileRenderer", &mut |f| leer_ficha(f, &mut p));
-    recorrer(v, "lockupViewModel", &mut |f| leer_ficha_nueva(f, &mut p));
+    recorrer(v, "lockupViewModel", &mut |f| leer_ficha_nueva(f, &mut p, true));
     recorrer(v, "entityMetadataRenderer", &mut |e| {
         if p.titulo.is_empty() {
             p.titulo = texto(&e["title"]);
@@ -26,8 +26,45 @@ pub fn pagina(v: &Value) -> Pagina {
 
 /// Search results come in a single shelf, so there the shelf's token is the one that counts.
 pub fn resultados(v: &Value) -> Pagina {
-    let mut p = pagina(v);
-    p.siguiente = p.siguiente.or_else(|| continuacion(v, true));
+    Pagina { siguiente: continuacion(v, true).map(Origen::ContinuarBusqueda), ..pagina(v) }
+}
+
+/// One tab of a channel, as the website brings it. Its cards leave the channel's name out.
+pub fn pagina_web(v: &Value) -> Pagina {
+    let mut p = Pagina::default();
+    recorrer(v, "channelMetadataRenderer", &mut |m| p.titulo = texto(&m["title"]));
+    recorrer(v, "continuationItemRenderer", &mut |c| {
+        if let Some(t) = c["continuationEndpoint"]["continuationCommand"]["token"].as_str() {
+            p.siguiente = Some(Origen::ContinuarWeb(t.into()));
+        }
+    });
+    recorrer(v, "lockupViewModel", &mut |f| leer_ficha_nueva(f, &mut p, false));
+    let mut anadir_video = |id: &str, titulo: String, detalle: Vec<String>, duracion: String, directo, corto| {
+        if !id.is_empty() && !titulo.is_empty() {
+            let v = Video {
+                id: id.into(),
+                titulo,
+                detalle: detalle.into_iter().filter(|t| !t.is_empty()).collect::<Vec<_>>().join(" · "),
+                duracion: if directo { "EN DIRECTO".into() } else { duracion },
+                miniatura: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+                directo,
+                corto,
+                ..Default::default()
+            };
+            anadir(v, &mut p);
+        }
+    };
+    recorrer(v, "videoRenderer", &mut |f| {
+        let mut directo = false;
+        recorrer(&f["thumbnailOverlays"], "style", &mut |e| directo |= e == "LIVE");
+        let detalle = vec![texto(&f["viewCountText"]), texto(&f["publishedTimeText"])];
+        anadir_video(f["videoId"].as_str().unwrap_or(""), texto(&f["title"]), detalle, texto(&f["lengthText"]), directo, false);
+    });
+    recorrer(v, "shortsLockupViewModel", &mut |f| {
+        let id = f["onTap"]["innertubeCommand"]["reelWatchEndpoint"]["videoId"].as_str().unwrap_or("");
+        let datos = &f["overlayMetadata"];
+        anadir_video(id, texto(&datos["primaryText"]), vec![texto(&datos["secondaryText"])], String::new(), false, true);
+    });
     p
 }
 
@@ -130,7 +167,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
     }
 }
 
-fn leer_ficha_nueva(f: &Value, p: &mut Pagina) {
+fn leer_ficha_nueva(f: &Value, p: &mut Pagina, con_canal: bool) {
     let datos = &f["metadata"]["lockupMetadataViewModel"];
     let titulo = texto(&datos["title"]);
     let id = f["contentId"].as_str().unwrap_or("");
@@ -160,7 +197,11 @@ fn leer_ficha_nueva(f: &Value, p: &mut Pagina) {
             };
             completar(f, &mut v);
             v.corto = tipo.ends_with("SHORT");
-            repartir(&mut lineas, &mut v);
+            if con_canal {
+                repartir(&mut lineas, &mut v);
+            } else {
+                v.detalle = lineas.concat().join(" · ");
+            }
             recorrer(&f["contentImage"], "thumbnailBadgeViewModel", &mut |b| {
                 let t = texto(&b["text"]);
                 if b["badgeStyle"].as_str().is_some_and(|e| e.ends_with("_LIVE")) {

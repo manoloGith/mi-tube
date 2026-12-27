@@ -1,21 +1,28 @@
 #!/bin/bash
 # Abre la app en el emulador y deja en el registro las capturas, en base64, y los fallos.
+# No se usa "am start -W": espera para siempre a las pantallas que se cierran solas.
+adb() { timeout 60 command adb "$@"; }
 foto() {
   adb exec-out screencap -p > /tmp/foto.png
-  convert /tmp/foto.png -resize 300x -quality 60 "/tmp/$1.jpg"
+  convert /tmp/foto.png -resize 340x340 -quality 55 "/tmp/$1.jpg"
   echo "FOTO $1 $(base64 -w0 "/tmp/$1.jpg") FIN"
 }
-adb install -r android/app/build/outputs/apk/release/app-release.apk
+abrir() { adb shell am start -a android.intent.action.VIEW -d "'$1'" app.butaca; }
+timeout 200 adb install -r android/app/build/outputs/apk/release/app-release.apk
 adb logcat -c
-adb shell am start -W -n app.butaca/android.app.NativeActivity
+adb shell am start -n app.butaca/android.app.NativeActivity
 sleep 12; foto inicio
-adb shell am start -W -a android.intent.action.VIEW -d '"https://www.youtube.com/@NASA"' app.butaca
+abrir "https://www.youtube.com/@NASA"
 sleep 15; foto canal
-adb shell am start -W -a android.intent.action.VIEW -d '"https://youtu.be/aqz-KE-bpKQ?t=30"' app.butaca
+abrir "https://youtu.be/aqz-KE-bpKQ?t=30"
 sleep 25; foto video
-adb shell dumpsys media_session | grep -A12 butaca | head -30
+adb shell input swipe 300 1800 300 900 400; sleep 3; foto video-abajo
+adb shell settings put system accelerometer_rotation 0
+adb shell settings put system user_rotation 1; sleep 5; foto video-apaisado
+adb shell settings put system user_rotation 0; sleep 2
 adb shell input keyevent KEYCODE_ESCAPE; sleep 3
 adb shell wm size 1920x1080; adb shell wm density 160; sleep 6; foto escritorio
+abrir "https://youtu.be/aqz-KE-bpKQ"; sleep 20; foto video-escritorio
 echo "PROCESO $(adb shell pidof app.butaca)"
-adb logcat -d -v brief | grep -iE "butaca|AndroidRuntime|DEBUG   |RustStdoutStderr|ExoPlayer|libc    " | tail -70
+adb logcat -d -v brief | grep -iE "butaca|AndroidRuntime|DEBUG   |RustStdoutStderr|ExoPlayer|libc    " | cut -c1-260 | tail -90
 adb shell pidof app.butaca > /dev/null

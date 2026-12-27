@@ -13,7 +13,6 @@ import android.os.IBinder;
 import android.os.PowerManager;
 
 import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.schabi.newpipe.extractor.NewPipe;
 import org.schabi.newpipe.extractor.ServiceList;
@@ -86,7 +85,12 @@ public final class TeleService extends Service {
         segundoPlano.execute(() -> {
             String json;
             try {
-                json = preparar(id).toString();
+                final JSONArray partes = new JSONArray();
+                for (final Patrocinios.Parte p : Patrocinios.buscar(id, Patrocinios.elegidas(
+                        getSharedPreferences("reproductor", MODE_PRIVATE)))) {
+                    partes.put(new JSONArray().put(p.desde).put(p.hasta));
+                }
+                json = preparar(id).put("patrocinios", partes).toString();
             } catch (final Exception e) {
                 android.util.Log.w("Butaca", "No se pudo preparar " + id, e);
                 json = "{\"error\":" + JSONObject.quote(Errores.explicar(e)) + "}";
@@ -129,20 +133,12 @@ public final class TeleService extends Service {
         if (video != null && audio != null) {
             v.put("video", video.getContent()).put("audio", audio.getContent());
         }
-        return v.put("patrocinios", patrocinios(id));
+        return v;
     }
 
     private static int valor(final AudioStream a) {
         final AudioTrackType tipo = a.getAudioTrackType();
         return (tipo == null || tipo == AudioTrackType.ORIGINAL ? 1_000_000 : 0) + a.getAverageBitrate();
-    }
-
-    private static JSONArray patrocinios(final String id) throws JSONException {
-        final JSONArray todos = new JSONArray();
-        for (final long[] p : Patrocinios.buscar(id)) {
-            todos.put(new JSONArray().put(p[0]).put(p[1]));
-        }
-        return todos;
     }
 
     @Override

@@ -1,6 +1,8 @@
 pub mod app;
 pub mod miniaturas;
 pub mod plataforma;
+pub mod preferencias;
+pub mod puente;
 pub mod tele;
 
 pub mod ui {
@@ -13,11 +15,11 @@ use std::{path::Path, sync::Arc};
 
 pub fn ejecutar(
     directorio: &Path,
-    cliente: Cliente,
+    cliente: Arc<Cliente>,
     plataforma: Arc<dyn plataforma::Plataforma>,
 ) -> Result<(), slint::PlatformError> {
     let ventana = ui::Ventana::new()?;
-    app::conectar(&ventana, Arc::new(cliente), plataforma, directorio);
+    app::conectar(&ventana, cliente, plataforma, directorio);
     ventana.run()
 }
 
@@ -36,5 +38,5 @@ fn android_main(android: slint::android::AndroidApp) {
         }
     })
     .expect("no se pudo iniciar Slint");
-    ejecutar(&directorio, Cliente::nuevo(&directorio), Arc::new(plataforma)).expect("fallo de la interfaz");
+    ejecutar(&directorio, puente::cliente(&directorio), Arc::new(plataforma)).expect("fallo de la interfaz");
 }

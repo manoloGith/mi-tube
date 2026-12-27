@@ -74,12 +74,12 @@ fn contenidos() {
     assert_eq!((p.videos[0].testigo.as_str(), p.videos[0].canal_id.as_str()), ("NO-vid00000001", "UColla"));
     assert_eq!(p.videos[1].visto, 35);
     assert!(p.videos[2].directo);
-    assert_eq!(p.siguiente.as_deref(), Some("MAS"), "la de la página, no la del estante");
+    assert_eq!(p.siguiente, Some(Origen::Continuar("MAS".into())), "la de la página, no la del estante");
     let p = c.abrir(&Origen::Continuar("MAS".into())).unwrap();
-    assert_eq!((p.videos.len(), p.siguiente.as_deref()), (1, None));
+    assert_eq!((p.videos.len(), p.siguiente), (1, None));
 
     let (p, canales) = c.suscripciones().unwrap();
-    assert_eq!(p.siguiente.as_deref(), Some("SUS-2"));
+    assert_eq!(p.siguiente, Some(Origen::Continuar("SUS-2".into())));
     assert_eq!(canales.len(), 3, "«Todo» no es un canal");
     assert_eq!(canales[0].detalle, "Vídeos nuevos");
     assert_eq!(canales[0].miniatura, "https://yt3.example/a");
@@ -100,7 +100,7 @@ fn sin_cuenta_se_puede_buscar_y_abrir_enlaces() {
     assert_eq!(p.videos[1].detalle, "9,1 mil visualizaciones · hace 1 año");
     assert_eq!(p.colecciones[0].origen, Origen::Pagina("UColla".into()));
     assert_eq!(p.colecciones[1].origen, Origen::Pagina("VLPLbusca".into()));
-    assert_eq!(p.siguiente.as_deref(), Some("DEL-ESTANTE"));
+    assert_eq!(p.siguiente, Some(Origen::ContinuarBusqueda("DEL-ESTANTE".into())));
     assert!(f.peticiones.lock().unwrap().iter().all(|p| p.contains("[-]")));
     let canal = c.resolver_enlace("https://www.youtube.com/@obrapublica").unwrap();
     assert_eq!(canal, Destino::Abrir(Origen::Pagina("UCresuelto".into())));
@@ -127,7 +127,11 @@ fn acciones_de_la_cuenta() {
     assert_eq!((ficha.valoracion, ficha.suscrito, ficha.canal_id.as_str()), (Valoracion::MeGusta, true, "UColla"));
     assert_eq!(ficha.relacionados.len(), 3, "el propio vídeo no se recomienda");
     let canal = c.canal("UColla", Pestana::Videos).unwrap();
-    assert_eq!((canal.titulo.as_str(), canal.suscrito, canal.videos.len()), ("La Olla Lenta", Some(true), 1));
+    let nombres: Vec<_> = canal.videos.iter().map(|v| (v.id.as_str(), v.detalle.as_str(), v.corto)).collect();
+    assert_eq!(nombres, [("vid00000006", "3 mil visualizaciones · hace 1 día", false), ("vid0000000s", "9 mil visualizaciones", true)]);
+    assert_eq!((canal.videos[0].canal.as_str(), canal.siguiente), ("La Olla Lenta", Some(Origen::ContinuarWeb("WEB-2".into()))));
+    assert!(ultima().contains("[-]"), "la web se consulta sin la cuenta");
+    assert_eq!(c.canal("UColla", Pestana::Inicio).unwrap().suscrito, Some(true));
     assert_eq!(c.sugerencias("coci").unwrap(), ["cocido madrileño", "cocina fácil"]);
 }
 

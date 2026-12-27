@@ -23,6 +23,9 @@ pub struct Video {
 pub enum Origen {
     Pagina(String),
     Continuar(String),
+    ContinuarBusqueda(String),
+    /// Pages that come from YouTube's website instead of its TV app.
+    ContinuarWeb(String),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -38,7 +41,8 @@ pub struct Pagina {
     pub titulo: String,
     pub videos: Vec<Video>,
     pub colecciones: Vec<Coleccion>,
-    pub siguiente: Option<String>,
+    /// Open it to get more of the same.
+    pub siguiente: Option<Origen>,
     /// Only on channels.
     pub suscrito: Option<bool>,
 }
@@ -122,7 +126,6 @@ pub enum Seccion {
     Noticias,
     Deportes,
     Directos,
-    Cine,
 }
 
 impl Seccion {
@@ -133,7 +136,6 @@ impl Seccion {
             Seccion::Noticias => c::NOTICIAS,
             Seccion::Deportes => c::DEPORTES,
             Seccion::Directos => c::DIRECTOS,
-            Seccion::Cine => c::CINE,
         }
     }
 }

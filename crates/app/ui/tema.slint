@@ -66,6 +66,9 @@ export component Campo inherits Rectangle {
     in-out property <string> texto <=> entrada.text;
     in property <InputType> tipo;
     callback aceptado(string);
+    callback cambiado(string);
+    out property <bool> activo: entrada.has-focus;
+    public function soltar() { entrada.clear-focus(); }
     height: 48px;
     border-radius: 12px;
     background: Tema.alzado;
@@ -95,5 +98,7 @@ export component Campo inherits Rectangle {
         font-size: 16px;
         accessible-label: root.indicacion;
         accepted => { root.aceptado(self.text); self.clear-focus(); }
+        edited => { root.cambiado(self.text); }
+        changed has-focus => { if (self.has-focus) { root.cambiado(self.text); } }
     }
 }

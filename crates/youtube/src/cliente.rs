@@ -254,12 +254,30 @@ impl Cliente {
         self.consultar(ruta, cuerpo)
     }
 
+    /// The website's answers, without the account.
+    pub(crate) fn consultar_web(&self, mut cuerpo: Value) -> Result<Value> {
+        cuerpo["context"] =
+            json!({ "client": { "clientName": "WEB", "clientVersion": c::VERSION_WEB, "hl": "es", "gl": "ES" } });
+        let mut r = self
+            .agente
+            .post(format!("{}/youtubei/v1/browse", self.base))
+            .header("User-Agent", c::AGENTE_WEB)
+            .header("X-Youtube-Client-Name", "1")
+            .header("X-Youtube-Client-Version", c::VERSION_WEB)
+            .send_json(&cuerpo)?;
+        if !r.status().is_success() {
+            return Err(Error::Rechazado(format!("código {}", r.status())));
+        }
+        r.body_mut().with_config().limit(40 << 20).read_json().map_err(|_| Error::Cambio("páginas de canal"))
+    }
+
     pub fn abrir(&self, origen: &Origen) -> Result<Pagina> {
-        let cuerpo = match origen {
-            Origen::Pagina(id) => json!({ "browseId": id }),
-            Origen::Continuar(token) => json!({ "continuation": token }),
-        };
-        Ok(lector::pagina(&self.consultar("browse", cuerpo)?))
+        Ok(match origen {
+            Origen::Pagina(id) => lector::pagina(&self.consultar("browse", json!({ "browseId": id }))?),
+            Origen::Continuar(t) => lector::pagina(&self.consultar("browse", json!({ "continuation": t }))?),
+            Origen::ContinuarBusqueda(t) => lector::resultados(&self.consultar("search", json!({ "continuation": t }))?),
+            Origen::ContinuarWeb(t) => lector::pagina_web(&self.consultar_web(json!({ "continuation": t }))?),
+        })
     }
 
     fn privado(&self, id: &str) -> Result<Pagina> {
@@ -324,10 +342,6 @@ impl Cliente {
             }
             p
         })
-    }
-
-    pub fn seguir_buscando(&self, token: &str) -> Result<Pagina> {
-        Ok(lector::resultados(&self.consultar("search", json!({ "continuation": token }))?))
     }
 
     pub fn nombre_de_cuenta(&self) -> Result<String> {

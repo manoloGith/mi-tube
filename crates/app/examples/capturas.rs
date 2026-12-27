@@ -46,6 +46,28 @@ fn main() {
         }),
         ("10-en-la-tele", 400, |v| {
             v.set_en_tele(false);
+            v.invoke_opciones(0, 0);
+        }),
+        ("15-opciones", 400, |v| v.invoke_opcion("listas".into())),
+        ("16-listas", 500, |v| {
+            v.set_panel_opciones(0);
+            v.invoke_buscar("https://www.youtube.com/channel/UColla".into());
+        }),
+        ("17-canal", 900, |v| {
+            v.set_detalle_abierto(false);
+            v.set_pestana(2);
+            v.set_consulta("coci".into());
+            // A touch on the search box.
+            let p = slint::LogicalPosition::new(200.0, 84.0);
+            for e in [
+                slint::platform::WindowEvent::PointerPressed { position: p, button: slint::platform::PointerEventButton::Left },
+                slint::platform::WindowEvent::PointerReleased { position: p, button: slint::platform::PointerEventButton::Left },
+            ] {
+                v.window().dispatch_event(e);
+            }
+        }),
+        ("18-sugerencias", 900, |v| {
+            v.set_pestana(0);
             v.window().set_size(slint::LogicalSize::new(1360.0, 800.0));
         }),
         ("11-escritorio", 900, |v| { v.set_pestana(2); }),

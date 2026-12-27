@@ -11,5 +11,5 @@ fn main() {
         Ok(base) => butaca_youtube::Cliente::con_direccion(&directorio, &base),
         Err(_) => butaca_youtube::Cliente::nuevo(&directorio),
     };
-    butaca::ejecutar(&directorio, cliente, Arc::new(butaca::plataforma::Escritorio)).unwrap();
+    butaca::ejecutar(&directorio, Arc::new(cliente), Arc::new(butaca::plataforma::Escritorio)).unwrap();
 }

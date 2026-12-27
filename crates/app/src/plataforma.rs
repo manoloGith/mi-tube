@@ -14,6 +14,7 @@ pub trait Plataforma: Send + Sync {
     /// Asks for the addresses of a video. They come back through [`crate::tele::entregar`].
     /// It also keeps the phone awake until [`Plataforma::soltar_tele`].
     fn preparar_para_tele(&self, id: &str) -> Result<(), String>;
+    fn compartir(&self, texto: &str) -> Result<(), String>;
     /// The TV no longer needs the phone.
     fn soltar_tele(&self);
 }
@@ -32,6 +33,10 @@ impl Plataforma for Escritorio {
     }
     fn ajustar_enlaces(&self) -> Result<(), String> {
         println!("ajustar enlaces");
+        Ok(())
+    }
+    fn compartir(&self, texto: &str) -> Result<(), String> {
+        println!("compartir {texto}");
         Ok(())
     }
     fn preparar_para_tele(&self, id: &str) -> Result<(), String> {
@@ -118,6 +123,8 @@ pub mod android {
                     "(Ljava/lang/String;I)Landroid/content/Intent;",
                     &[(&clave).into(), JValue::Int(cola.indice as i32)],
                 )?;
+                // FLAG_ACTIVITY_NEW_TASK: the player lives in its own task, so that it can float.
+                env.call_method(&intent, "addFlags", "(I)Landroid/content/Intent;", &[JValue::Int(0x1000_0000)])?;
                 lanzar(env, actividad, &intent)
             })
         }
@@ -131,6 +138,33 @@ pub mod android {
             // The first one exists since Android 12.
             self.lanzar_accion("android.settings.APP_OPEN_BY_DEFAULT_SETTINGS", propia)
                 .or_else(|_| self.lanzar_accion("android.settings.APPLICATION_DETAILS_SETTINGS", propia))
+        }
+
+        fn compartir(&self, texto: &str) -> Result<(), String> {
+            self.con_entorno(|env, actividad| {
+                let accion = env.new_string("android.intent.action.SEND")?;
+                let intent =
+                    env.new_object("android/content/Intent", "(Ljava/lang/String;)V", &[(&accion).into()])?;
+                let tipo = env.new_string("text/plain")?;
+                let de_texto = "(Ljava/lang/String;)Landroid/content/Intent;";
+                env.call_method(&intent, "setType", de_texto, &[(&tipo).into()])?;
+                let (clave, texto) = (env.new_string("android.intent.extra.TEXT")?, env.new_string(texto)?);
+                env.call_method(
+                    &intent,
+                    "putExtra",
+                    "(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;",
+                    &[(&clave).into(), (&texto).into()],
+                )?;
+                let selector = env
+                    .call_static_method(
+                        "android/content/Intent",
+                        "createChooser",
+                        "(Landroid/content/Intent;Ljava/lang/CharSequence;)Landroid/content/Intent;",
+                        &[(&intent).into(), (&JObject::null()).into()],
+                    )?
+                    .l()?;
+                lanzar(env, actividad, &selector)
+            })
         }
 
         fn preparar_para_tele(&self, id: &str) -> Result<(), String> {
@@ -207,5 +241,24 @@ pub mod android {
             return;
         };
         crate::tele::entregar(&id, &json);
+    }
+
+    /// `Puente.llamar`: what the player asks of the account. It waits for the network.
+    #[unsafe(no_mangle)]
+    pub extern "system" fn Java_app_butaca_Puente_llamar<'a>(
+        mut env: JNIEnv<'a>,
+        _: jni::objects::JClass,
+        directorio: jni::objects::JString,
+        accion: jni::objects::JString,
+        datos: jni::objects::JString,
+    ) -> jni::objects::JString<'a> {
+        let mut leer = |t| env.get_string(&t).map(String::from).unwrap_or_default();
+        let (directorio, accion, datos) = (leer(directorio), leer(accion), leer(datos));
+        // Unwinding into Java would end the app.
+        let r = std::panic::catch_unwind(|| {
+            let cliente = crate::puente::cliente(std::path::Path::new(&directorio));
+            crate::puente::llamar(&cliente, &accion, &datos)
+        });
+        env.new_string(r.unwrap_or_else(|_| r#"{"error":"Fallo interno."}"#.into())).unwrap_or_default()
     }
 }

@@ -28,7 +28,7 @@ fn main() {
     let siguiente = r.as_ref().ok().and_then(|p| p.siguiente.clone());
     mirar("búsqueda", r.map_err(|e| e.to_string()).and_then(algo));
     if let Some(s) = siguiente {
-        mirar("más resultados", c.seguir_buscando(&s).map_err(|e| e.to_string()).and_then(algo));
+        mirar("más resultados", abrir(s));
     }
     let canal = c.resolver_enlace("https://www.youtube.com/@NASA").map_err(|e| e.to_string());
     mirar("enlace a un canal", canal.clone().map(|d| format!("{d:?}")));
@@ -39,7 +39,7 @@ fn main() {
         let r = c.canal("UCLA_DiR1FfKNvjuUpBHmylQ", t).map_err(|e| e.to_string());
         mirar(&format!("canal, {que}"), r.map(|p| format!("{} vídeos, {} listas, suscrito: {:?}, sigue: {}", p.videos.len(), p.colecciones.len(), p.suscrito, p.siguiente.is_some())));
     }
-    for s in [Seccion::Musica, Seccion::Juegos, Seccion::Noticias, Seccion::Deportes, Seccion::Directos, Seccion::Cine] {
+    for s in [Seccion::Musica, Seccion::Juegos, Seccion::Noticias, Seccion::Deportes, Seccion::Directos] {
         mirar(&format!("sección {s:?}"), c.seccion(s).map_err(|e| e.to_string()).and_then(algo));
     }
     mirar("sugerencias", c.sugerencias("telesc").map(|s| format!("{s:?}")).map_err(|e| e.to_string()));

@@ -30,6 +30,7 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.TreeMap;
 
@@ -39,7 +40,9 @@ final class Fuentes {
     final StreamInfo info;
     /** Height in pixels to stream. */
     final TreeMap<Integer, VideoStream> calidades = new TreeMap<>();
-    private final AudioStream audio;
+    /** One for each language, with the original first. */
+    final List<AudioStream> audios = new ArrayList<>();
+    AudioStream audio;
     private final DataSource.Factory red;
 
     Fuentes(final StreamInfo info) {
@@ -54,7 +57,26 @@ final class Fuentes {
                 calidades.merge(v.getHeight(), v, (a, b) -> preferencia(b) > preferencia(a) ? b : a);
             }
         }
-        audio = mejorAudio(info.getAudioStreams());
+        for (final AudioStream a : info.getAudioStreams()) {
+            if (!a.isUrl()) {
+                continue;
+            }
+            int i = 0;
+            while (i < audios.size() && !nombre(audios.get(i)).equals(nombre(a))) {
+                i++;
+            }
+            if (i == audios.size()) {
+                audios.add(a);
+            } else if (a.getAverageBitrate() > audios.get(i).getAverageBitrate()) {
+                audios.set(i, a);
+            }
+        }
+        audios.sort((a, b) -> Integer.compare(valor(b), valor(a)));
+        audio = audios.isEmpty() ? null : audios.get(0);
+    }
+
+    static String nombre(final AudioStream a) {
+        return a.getAudioTrackName() == null ? "" : a.getAudioTrackName();
     }
 
     boolean enDirecto() {
@@ -74,7 +96,10 @@ final class Fuentes {
         return altura != null ? altura : calidades.firstKey();
     }
 
-    MediaSource crear(final int altura, final boolean usarHls) throws IOException {
+    MediaSource crear(final int altura, final boolean usarHls, final boolean soloAudio) throws IOException {
+        if (soloAudio && audio != null && !enDirecto()) {
+            return crear(audio);
+        }
         final VideoStream video = calidades.get(altura);
         if (hayHls() && (usarHls || enDirecto() || video == null || audio == null)) {
             return new HlsMediaSource.Factory(red).createMediaSource(MediaItem.fromUri(info.getHlsUrl()));
@@ -122,16 +147,6 @@ final class Fuentes {
         final String codec = v.getCodec() == null ? "" : v.getCodec();
         final int formato = codec.startsWith("avc") ? 3 : codec.startsWith("vp") ? 2 : 1;
         return formato * 1000 + v.getFps();
-    }
-
-    private static AudioStream mejorAudio(final List<AudioStream> todos) {
-        AudioStream mejor = null;
-        for (final AudioStream a : todos) {
-            if (a.isUrl() && (mejor == null || valor(a) > valor(mejor))) {
-                mejor = a;
-            }
-        }
-        return mejor;
     }
 
     private static int valor(final AudioStream a) {

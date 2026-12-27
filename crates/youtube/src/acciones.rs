@@ -101,22 +101,19 @@ impl Cliente {
     }
 
     pub fn canal(&self, id: &str, pestana: Pestana) -> Result<Pagina> {
-        let mut cuerpo = json!({ "browseId": id });
-        if let Some(p) = pestana.parametros() {
-            cuerpo["params"] = p.into();
+        if let Some(parametros) = pestana.parametros() {
+            let mut p = lector::pagina_web(&self.consultar_web(json!({ "browseId": id, "params": parametros }))?);
+            for v in &mut p.videos {
+                v.canal = p.titulo.clone();
+                v.canal_id = id.into();
+            }
+            return Ok(p);
         }
-        let v = self.consultar("browse", cuerpo)?;
-        let mut p = lector::resultados(&v);
+        let v = self.consultar("browse", json!({ "browseId": id }))?;
+        let mut p = lector::pagina(&v);
         recorrer(&v, "channelHeaderRenderer", &mut |h| {
             recorrer(h, "subscribeButtonRenderer", &mut |b| p.suscrito = Some(b["subscribed"] == true));
         });
-        if p.suscrito.is_none() {
-            recorrer(&v, "subscribeButtonRenderer", &mut |b| {
-                if b["channelId"] == id {
-                    p.suscrito = Some(b["subscribed"] == true);
-                }
-            });
-        }
         Ok(p)
     }
 

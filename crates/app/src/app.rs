@@ -2,11 +2,13 @@
 
 use crate::miniaturas::{Miniaturas, Pixeles};
 use crate::plataforma::{Cola, Plataforma};
+use crate::preferencias::Preferencias;
 use crate::tele::{Director, Instantanea};
-use crate::ui::{Clase, Fila, Pantalla, Ventana};
+use crate::ui::{Clase, Fila, ListaMarcada, Pantalla, Ventana};
 use butaca_tele::{Orden, Situacion, Tele};
 use butaca_youtube::{
-    Cliente, Coleccion, CodigoDispositivo, Destino, Error, Espera, Origen, Pagina, Result, Video,
+    Cliente, Coleccion, CodigoDispositivo, Destino, Error, Espera, ListaPropia, Origen, Pagina,
+    Pestana, Result, Seccion, Video,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use std::cell::RefCell;
@@ -38,13 +40,25 @@ enum Contenido {
 struct Estado {
     contenidos: Vec<Contenido>,
     filas: Rc<VecModel<Fila>>,
-    siguiente: Option<String>,
+    siguiente: Option<Origen>,
     cargada: Option<Instant>,
     cargando: bool,
     /// Answers to an older request are dropped.
     turno: u64,
     titulo: String,
     origen: Option<Origen>,
+    /// Only on channels.
+    pestana: Pestana,
+    suscrito: Option<bool>,
+}
+
+impl Estado {
+    fn canal(&self) -> Option<&str> {
+        match &self.origen {
+            Some(Origen::Pagina(id)) if id.starts_with("UC") => Some(id),
+            _ => None,
+        }
+    }
 }
 
 struct App {
@@ -66,6 +80,11 @@ struct App {
     pendiente: RefCell<Option<(String, f64)>>,
     codigo: RefCell<Option<CodigoDispositivo>>,
     aviso: slint::Timer,
+    preferencias: RefCell<Preferencias>,
+    espera_sugerencias: slint::Timer,
+    /// Video whose menu is open, and its place.
+    elegido: RefCell<Option<(usize, usize, Video)>>,
+    listas: RefCell<Vec<ListaPropia>>,
 }
 
 thread_local!(static APP: RefCell<Option<Rc<App>>> = const { RefCell::new(None) });
@@ -112,6 +131,10 @@ pub fn conectar(v: &Ventana, cliente: Arc<Cliente>, plataforma: Arc<dyn Platafor
         pendiente: RefCell::default(),
         codigo: RefCell::default(),
         aviso: slint::Timer::default(),
+        preferencias: RefCell::new(Preferencias::abrir(directorio)),
+        espera_sugerencias: slint::Timer::default(),
+        elegido: RefCell::default(),
+        listas: RefCell::default(),
     });
     APP.with(|a| *a.borrow_mut() = Some(app.clone()));
 
@@ -120,6 +143,46 @@ pub fn conectar(v: &Ventana, cliente: Arc<Cliente>, plataforma: Arc<dyn Platafor
     v.on_cargar_mas(|p| en_ui(move |a| a.cargar_mas(p as usize)));
     v.on_cargar(|p| con_app(|a| a.cargar((p % RECARGAR) as usize, p >= RECARGAR)));
     v.on_buscar(|t| con_app(|a| a.buscar(&t)));
+    v.on_elegir_seccion(|n| {
+        con_app(|a| {
+            a.ventana().set_seccion(n);
+            a.cargar(INICIO, true);
+        })
+    });
+    v.on_escribiendo(|t| con_app(|a| a.sugerir(&t)));
+    v.on_olvidar_busquedas(|| {
+        con_app(|a| {
+            a.preferencias.borrow_mut().cambiar(|p| p.busquedas.clear());
+            a.sugerir("");
+        })
+    });
+    v.on_elegir_pestana(|n| con_app(|a| a.elegir_pestana(n)));
+    v.on_suscribir(|| con_app(|a| a.suscribir()));
+    v.on_opciones(|p, n| con_app(|a| a.abrir_opciones(p as usize, n as usize)));
+    v.on_opcion(|cual| con_app(|a| a.opcion(&cual)));
+    v.on_marcar_lista(|n| con_app(|a| a.marcar_lista(n as usize)));
+    v.on_crear_lista(|t| con_app(|a| a.crear_lista(&t)));
+    v.on_alternar_cortos(|| {
+        con_app(|a| {
+            a.preferencias.borrow_mut().cambiar(|p| p.cortos = !p.cortos);
+            a.mostrar_cuenta();
+            a.renovar_todo();
+        })
+    });
+    v.on_pausar_historial(|si| {
+        con_app(|a| {
+            let cliente = a.cliente.clone();
+            a.hacer(if si { "Historial en pausa." } else { "El historial vuelve a guardarse." }, move || {
+                cliente.pausar_historial(si)
+            });
+        })
+    });
+    v.on_borrar_historial(|| {
+        con_app(|a| {
+            let cliente = a.cliente.clone();
+            a.hacer("Historial borrado.", move || cliente.borrar_historial());
+        })
+    });
     v.on_volver(|| con_app(|a| a.volver()));
     v.on_conectar(|| con_app(|a| a.conectar_cuenta()));
     v.on_cancelar_conexion(|| con_app(|a| a.cancelar_conexion("")));
@@ -190,7 +253,14 @@ impl App {
         }
         let cliente = self.cliente.clone();
         match p {
-            INICIO => self.pedir(p, move || cliente.portada()),
+            INICIO => {
+                const SECCIONES: [Seccion; 5] =
+                    [Seccion::Musica, Seccion::Juegos, Seccion::Noticias, Seccion::Deportes, Seccion::Directos];
+                // The first one is the user's own home page.
+                let n = self.ventana().get_seccion();
+                let seccion = usize::try_from(n - 1).ok().and_then(|n| SECCIONES.get(n).copied());
+                self.pedir(p, move || seccion.map_or_else(|| cliente.portada(), |s| cliente.seccion(s)));
+            }
             BIBLIOTECA => self.pedir(p, move || {
                 cliente.biblioteca().map(|colecciones| Pagina { colecciones, ..Default::default() })
             }),
@@ -213,9 +283,21 @@ impl App {
                 }
             }
             _ => {
-                let origen = self.estados.borrow()[p].origen.clone();
-                if let Some(origen) = origen {
-                    self.pedir(p, move || cliente.abrir(&origen));
+                let (origen, canal, pestana, suscrito) = {
+                    let e = &self.estados.borrow()[p];
+                    (e.origen.clone(), e.canal().map(str::to_owned), e.pestana, e.suscrito)
+                };
+                match (canal, origen) {
+                    (Some(id), _) => self.pedir(p, move || {
+                        let mut pagina = cliente.canal(&id, pestana)?;
+                        // Only the front page says whether the user is subscribed.
+                        pagina.suscrito = suscrito.or(pagina.suscrito).or_else(|| {
+                            cliente.canal(&id, Pestana::Inicio).ok().and_then(|p| p.suscrito)
+                        });
+                        Ok(pagina)
+                    }),
+                    (None, Some(origen)) => self.pedir(p, move || cliente.abrir(&origen)),
+                    (None, None) => {}
                 }
             }
         }
@@ -227,8 +309,7 @@ impl App {
     }
 
     fn empezar(&self, p: usize) -> u64 {
-        static TURNOS: AtomicU64 = AtomicU64::new(1);
-        let turno = TURNOS.fetch_add(1, Ordering::Relaxed);
+        let turno = nuevo_turno();
         let e = &mut self.estados.borrow_mut()[p];
         e.turno = turno;
         e.cargando = true;
@@ -257,6 +338,10 @@ impl App {
                     self.estados.borrow_mut()[p].titulo = pagina.titulo.clone();
                     self.cambiar_pantalla(p, |x| x.titulo = pagina.titulo.as_str().into());
                 }
+                if p == DETALLE {
+                    self.estados.borrow_mut()[p].suscrito = pagina.suscrito;
+                    self.mostrar_canal();
+                }
                 self.anadir(p, pagina);
             }
             Err(e) => {
@@ -282,10 +367,7 @@ impl App {
         let cliente = self.cliente.clone();
         let pedida = token.clone();
         en_segundo_plano(
-            move || match p {
-                BUSCAR => cliente.seguir_buscando(&pedida),
-                _ => cliente.abrir(&Origen::Continuar(pedida)),
-            },
+            move || cliente.abrir(&pedida),
             move |a, r| {
                 if a.estados.borrow()[p].turno != turno {
                     return;
@@ -310,7 +392,9 @@ impl App {
                 e.filas.remove(e.filas.row_count() - 1);
             }
             let mut nuevas = 0;
-            let videos = pagina.videos.into_iter().map(Contenido::Video);
+            // Shorts only where the user wants them, or in their own tab.
+            let cortos = self.preferencias.borrow().datos.cortos || (p == DETALLE && e.pestana == Pestana::Cortos);
+            let videos = pagina.videos.into_iter().filter(|v| cortos || !v.corto).map(Contenido::Video);
             for c in pagina.colecciones.into_iter().map(Contenido::Coleccion).chain(videos) {
                 let repetido = |o: &Contenido| match (o, &c) {
                     (Contenido::Video(a), Contenido::Video(b)) => a.id == b.id,
@@ -386,7 +470,12 @@ impl App {
         } else {
             self.anteriores.borrow_mut().clear();
         }
-        self.poner_detalle(Estado { titulo: titulo.into(), origen: Some(origen), ..Default::default() });
+        self.poner_detalle(Estado {
+            titulo: titulo.into(),
+            origen: Some(origen),
+            pestana: Pestana::Videos,
+            ..Default::default()
+        });
         v.set_detalle_abierto(true);
         self.cargar(DETALLE, true);
     }
@@ -402,6 +491,7 @@ impl App {
             },
         );
         self.estados.borrow_mut()[DETALLE] = e;
+        self.mostrar_canal();
     }
 
     fn volver(self: &Rc<Self>) {
@@ -427,8 +517,201 @@ impl App {
         if !texto.contains(' ') && (bajo.contains("youtube.com/") || bajo.contains("youtu.be/")) {
             return self.seguir_enlace(texto);
         }
+        self.espera_sugerencias.stop();
+        self.ventana().set_sugerencias(ModelRc::default());
+        self.preferencias.borrow_mut().cambiar(|p| {
+            p.busquedas.retain(|b| b != texto);
+            p.busquedas.insert(0, texto.into());
+            p.busquedas.truncate(20);
+        });
         self.estados.borrow_mut()[BUSCAR].titulo = texto.into();
         self.cargar(BUSCAR, true);
+    }
+
+    /// While typing: the user's own earlier searches first, then YouTube's.
+    fn sugerir(self: &Rc<Self>, texto: &str) {
+        let texto = texto.trim().to_owned();
+        let propias: Vec<String> = {
+            let p = self.preferencias.borrow();
+            let bajo = texto.to_lowercase();
+            p.datos.busquedas.iter().filter(|b| b.to_lowercase().starts_with(&bajo) && **b != texto).take(if texto.is_empty() { 12 } else { 4 }).cloned().collect()
+        };
+        let v = self.ventana();
+        v.set_sugerencias_propias(propias.len() as i32);
+        v.set_sugerencias(modelo_de_textos(&propias));
+        self.espera_sugerencias.stop();
+        if texto.is_empty() || texto.contains("://") {
+            return;
+        }
+        self.espera_sugerencias.start(slint::TimerMode::SingleShot, Duration::from_millis(250), move || {
+            let (texto, propias) = (texto.clone(), propias.clone());
+            con_app(|a| {
+                let cliente = a.cliente.clone();
+                let pedida = texto.clone();
+                en_segundo_plano(
+                    move || cliente.sugerencias(&pedida),
+                    move |a, r| {
+                        let v = a.ventana();
+                        // The user may have gone on typing, or searched already.
+                        if let (Ok(nuevas), true) = (r, v.get_consulta().trim() == texto && v.get_escribiendo_ahora()) {
+                            let mut todas = propias;
+                            todas.extend(nuevas.into_iter().filter(|n| *n != texto).take(10));
+                            let mut vistas = std::collections::HashSet::new();
+                            todas.retain(|t| vistas.insert(t.clone()));
+                            v.set_sugerencias(modelo_de_textos(&todas));
+                        }
+                    },
+                );
+            });
+        });
+    }
+
+    // ---- Channel ----
+
+    fn mostrar_canal(&self) {
+        let (estados, v) = (self.estados.borrow(), self.ventana());
+        let e = &estados[DETALLE];
+        v.set_es_canal(e.canal().is_some());
+        v.set_canal_pestana(match e.pestana {
+            Pestana::Inicio | Pestana::Videos => 0,
+            Pestana::Directos => 1,
+            Pestana::Cortos => 2,
+            Pestana::Listas => 3,
+        });
+        v.set_canal_suscrito(e.suscrito.unwrap_or(false));
+        v.set_canal_se_puede_suscribir(e.suscrito.is_some() && self.cliente.almacen.conectada());
+    }
+
+    fn elegir_pestana(self: &Rc<Self>, n: i32) {
+        let pestana = [Pestana::Videos, Pestana::Directos, Pestana::Cortos, Pestana::Listas][n.clamp(0, 3) as usize];
+        self.estados.borrow_mut()[DETALLE].pestana = pestana;
+        self.mostrar_canal();
+        self.cargar(DETALLE, true);
+    }
+
+    fn suscribir(self: &Rc<Self>) {
+        let (canal, si) = {
+            let e = &mut self.estados.borrow_mut()[DETALLE];
+            let Some(canal) = e.canal().map(str::to_owned) else { return };
+            let si = !e.suscrito.unwrap_or(false);
+            e.suscrito = Some(si);
+            (canal, si)
+        };
+        self.mostrar_canal();
+        let cliente = self.cliente.clone();
+        en_segundo_plano(
+            move || cliente.suscribir(&canal, si),
+            move |a, r| match r {
+                Ok(()) => a.estados.borrow_mut()[NOVEDADES].cargada = None,
+                Err(e) => {
+                    a.estados.borrow_mut()[DETALLE].suscrito = Some(!si);
+                    a.mostrar_canal();
+                    a.avisar(e.to_string());
+                }
+            },
+        );
+    }
+
+    // ---- Menu of each video ----
+
+    /// Runs something on the account and says how it went.
+    fn hacer(&self, bien: &str, trabajo: impl FnOnce() -> Result<()> + Send + 'static) {
+        let bien = bien.to_owned();
+        en_segundo_plano(trabajo, move |a, r| a.avisar(r.map_or_else(|e| e.to_string(), |()| bien)));
+    }
+
+    fn abrir_opciones(&self, p: usize, n: usize) {
+        let Some(Contenido::Video(video)) = self.estados.borrow()[p].contenidos.get(n).cloned() else { return };
+        let v = self.ventana();
+        v.set_opciones_titulo(video.titulo.as_str().into());
+        v.set_opciones_canal(!video.canal_id.is_empty());
+        v.set_opciones_interesa(!video.testigo.is_empty());
+        v.set_opciones_listas(ModelRc::default());
+        v.set_panel_opciones(1);
+        *self.elegido.borrow_mut() = Some((p, n, video));
+    }
+
+    fn opcion(self: &Rc<Self>, cual: &str) {
+        let Some((p, n, video)) = self.elegido.borrow().clone() else { return };
+        let v = self.ventana();
+        let cliente = self.cliente.clone();
+        if cual != "listas" {
+            v.set_panel_opciones(0);
+        }
+        match cual {
+            "despues" => self.hacer("Guardado en Ver más tarde.", move || cliente.guardar_en_lista("WL", &video.id, true)),
+            "listas" => {
+                v.set_panel_opciones(2);
+                en_segundo_plano(
+                    move || cliente.listas_para(&video.id),
+                    |a, r| match r {
+                        Ok(l) => a.mostrar_listas(l),
+                        Err(e) => {
+                            a.ventana().set_panel_opciones(0);
+                            a.avisar(e.to_string());
+                        }
+                    },
+                );
+            }
+            "canal" => self.abrir(Origen::Pagina(video.canal_id), &video.canal),
+            "tele" => self.pasar_a_la_tele(video.id, 0.0),
+            "compartir" => {
+                self.avisar_si_falla(self.plataforma.compartir(&format!("https://youtu.be/{}", video.id)));
+            }
+            "no-interesa" => {
+                let e = &mut self.estados.borrow_mut()[p];
+                if matches!(e.contenidos.get(n), Some(Contenido::Video(o)) if o.id == video.id) {
+                    // The pictures still on their way are placed by position: start a new count.
+                    e.contenidos.remove(n);
+                    e.filas.remove(n);
+                    e.turno = nuevo_turno();
+                }
+                self.hacer("No se te recomendará.", move || cliente.no_me_interesa(&video.testigo));
+            }
+            _ => {}
+        }
+    }
+
+    fn mostrar_listas(&self, listas: Vec<ListaPropia>) {
+        let filas = listas.iter().map(|l| ListaMarcada { titulo: l.titulo.as_str().into(), marcada: l.contiene });
+        self.ventana().set_opciones_listas(ModelRc::new(VecModel::from_iter(filas)));
+        *self.listas.borrow_mut() = listas;
+    }
+
+    fn marcar_lista(self: &Rc<Self>, n: usize) {
+        let Some((_, _, video)) = self.elegido.borrow().clone() else { return };
+        let Some(lista) = self.listas.borrow().get(n).cloned() else { return };
+        let poner = move |a: &Rc<App>, si: bool| {
+            let mut listas = a.listas.borrow().clone();
+            if let Some(l) = listas.get_mut(n) {
+                l.contiene = si;
+            }
+            a.mostrar_listas(listas);
+        };
+        let si = !lista.contiene;
+        poner(self, si);
+        let cliente = self.cliente.clone();
+        en_segundo_plano(
+            move || cliente.guardar_en_lista(&lista.id, &video.id, si),
+            move |a, r| {
+                if let Err(e) = r {
+                    poner(a, !si);
+                    a.avisar(e.to_string());
+                }
+            },
+        );
+    }
+
+    fn crear_lista(&self, titulo: &str) {
+        let titulo = titulo.trim().to_owned();
+        let Some((_, _, video)) = self.elegido.borrow().clone() else { return };
+        if titulo.is_empty() {
+            return;
+        }
+        self.ventana().set_panel_opciones(0);
+        self.estados.borrow_mut()[BIBLIOTECA].cargada = None;
+        let cliente = self.cliente.clone();
+        self.hacer("Lista creada con este vídeo.", move || cliente.crear_lista(&titulo, &video.id));
     }
 
     // ---- Playback ----
@@ -479,6 +762,7 @@ impl App {
         let (s, v) = (self.cliente.almacen.leer(), self.ventana());
         v.set_conectada(self.cliente.almacen.conectada());
         v.set_nombre(s.nombre.as_str().into());
+        v.set_ver_cortos(self.preferencias.borrow().datos.cortos);
     }
 
     fn conectar_cuenta(self: &Rc<Self>) {
@@ -647,6 +931,15 @@ impl App {
             self.avisar(f.as_str());
         }
     }
+}
+
+fn nuevo_turno() -> u64 {
+    static TURNOS: AtomicU64 = AtomicU64::new(1);
+    TURNOS.fetch_add(1, Ordering::Relaxed)
+}
+
+fn modelo_de_textos(textos: &[String]) -> ModelRc<SharedString> {
+    ModelRc::new(VecModel::from_iter(textos.iter().map(SharedString::from)))
 }
 
 fn fila(c: &Contenido) -> Fila {

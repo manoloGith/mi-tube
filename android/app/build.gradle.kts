@@ -50,6 +50,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-session:$media3")
     implementation("androidx.media3:media3-ui:$media3")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("com.github.TeamNewPipe:NewPipeExtractor:${providers.gradleProperty("extractorVersion").get()}")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs_nio:2.1.5")
 }

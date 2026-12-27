@@ -10,7 +10,7 @@ fn main() {
         println!(
             "\n{ruta}\n  título «{}», {} vídeos, {} listas, {} canales, siguiente: {}",
             p.titulo, p.videos.len(), p.colecciones.len(), canales.len(),
-            p.siguiente.as_deref().map_or("no".into(), |t| format!("sí ({} letras)", t.len())),
+            p.siguiente.is_some(),
         );
         p.videos.iter().take(3).for_each(|v| println!("  {v:?}"));
         p.colecciones.iter().take(2).for_each(|l| println!("  {l:?}"));

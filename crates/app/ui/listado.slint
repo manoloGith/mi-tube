@@ -1,5 +1,5 @@
 import { ListView, ScrollView } from "std-widgets.slint";
-import { Tema, Icono, Boton } from "tema.slint";
+import { Tema, Icono, Boton, BotonIcono } from "tema.slint";
 
 export enum Clase { video, coleccion, mas }
 
@@ -28,6 +28,7 @@ export struct Pantalla {
 component Video inherits Rectangle {
     in property <Fila> fila;
     callback pulsado;
+    callback opciones;
     height: caja.preferred-height;
     background: zona.pressed ? Tema.alzado : transparent;
     accessible-role: list-item;
@@ -61,20 +62,25 @@ component Video inherits Rectangle {
         }
         VerticalLayout {
             padding-left: 16px;
-            padding-right: 16px;
+            padding-right: 52px;
             spacing: 4px;
             Text { text: root.fila.titulo; color: Tema.texto; font-size: 17px; font-weight: 600; wrap: word-wrap; }
             Text { text: root.fila.linea; color: Tema.tenue; font-size: 14px; overflow: elide; }
             if root.fila.detalle != "": Text { text: root.fila.detalle; color: Tema.tenue; font-size: 14px; overflow: elide; }
         }
     }
-    zona := TouchArea { clicked => { root.pulsado(); } }
+    zona := TouchArea {
+        clicked => { root.pulsado(); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.opciones(); } }
+    }
+    BotonIcono { x: parent.width - self.width - 2px; y: root.width * 9 / 16; icono: @image-url("iconos/opciones.svg"); nombre: "Opciones de " + root.fila.titulo; tinte: Tema.tenue; pulsado => { root.opciones(); } }
 }
 
 /// For wide windows: every card of the same height.
 component Tarjeta inherits Rectangle {
     in property <Fila> fila;
     callback pulsado;
+    callback opciones;
     border-radius: 14px;
     background: zona.pressed || zona.has-hover ? Tema.alzado : transparent;
     accessible-role: list-item;
@@ -109,14 +115,19 @@ component Tarjeta inherits Rectangle {
     VerticalLayout {
         y: foto.y + foto.height + 8px;
         x: 10px;
-        width: parent.width - 20px;
+        width: parent.width - 52px;
         spacing: 2px;
         alignment: start;
         Text { height: min(self.preferred-height, 42px); text: root.fila.titulo; color: Tema.texto; font-size: 15px; font-weight: 600; wrap: word-wrap; overflow: elide; }
         Text { text: root.fila.linea; color: Tema.tenue; font-size: 13px; overflow: elide; }
         Text { text: root.fila.detalle; color: Tema.tenue; font-size: 13px; overflow: elide; }
     }
-    zona := TouchArea { mouse-cursor: pointer; clicked => { root.pulsado(); } }
+    zona := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.pulsado(); }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down && e.button == PointerEventButton.right) { root.opciones(); } }
+    }
+    BotonIcono { width: 40px; height: 40px; x: parent.width - self.width - 2px; y: foto.y + foto.height + 2px; icono: @image-url("iconos/opciones.svg"); nombre: "Opciones de " + root.fila.titulo; tinte: Tema.tenue; pulsado => { root.opciones(); } }
 }
 
 component Coleccion inherits Rectangle {
@@ -162,6 +173,7 @@ export component Listado inherits Rectangle {
     in property <Pantalla> pantalla;
     in property <string> vacio: "No hay nada por aquí.";
     callback pulsada(int);
+    callback opciones(int);
     callback cargar-mas;
     callback reintentar;
     callback conectar;
@@ -189,7 +201,7 @@ export component Listado inherits Rectangle {
             y: fila.clase == Clase.coleccion ? floor(self.orden / root.columnas) * vista.alto-coleccion : vista.inicio-videos + floor(self.orden / root.columnas) * vista.alto-video;
             width: vista.ancho;
             height: fila.clase == Clase.coleccion ? vista.alto-coleccion : vista.alto-video;
-            if fila.clase == Clase.video: Tarjeta { width: 100%; height: parent.height - 8px; fila: fila; pulsado => { root.pulsada(i); } }
+            if fila.clase == Clase.video: Tarjeta { width: 100%; height: parent.height - 8px; fila: fila; pulsado => { root.pulsada(i); } opciones => { root.opciones(i); } }
             if fila.clase == Clase.coleccion: Coleccion { width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
             if fila.clase == Clase.mas: Boton { width: parent.width - 32px; height: 48px; texto: "Cargar más"; pulsado => { root.cargar-mas(); } }
         }
@@ -200,7 +212,7 @@ export component Listado inherits Rectangle {
         for fila[i] in root.pantalla.filas: Rectangle {
             width: root.width;
             height: fila.clase == Clase.video ? v.height : fila.clase == Clase.coleccion ? 72px : 88px;
-            v := Video { visible: fila.clase == Clase.video; width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
+            v := Video { visible: fila.clase == Clase.video; width: 100%; fila: fila; pulsado => { root.pulsada(i); } opciones => { root.opciones(i); } }
             if fila.clase == Clase.coleccion: Coleccion { width: 100%; fila: fila; pulsado => { root.pulsada(i); } }
             if fila.clase == Clase.mas: Mas { width: 100%; pulsado => { root.cargar-mas(); } }
         }

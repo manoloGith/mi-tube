@@ -105,6 +105,14 @@ fn responder(ruta: &str, cuerpo: &str) -> (u16, String) {
             Some("EgIQAw==") => vec![lista("PLbusca", "Recetas de cuchara", "La Olla Lenta")],
             _ => vec![],
         })] } } })),
+        "/youtubei/v1/browse" if v["context"]["client"]["clientName"] == "WEB" => bien(json!({
+            "metadata": { "channelMetadataRenderer": { "title": "La Olla Lenta" } },
+            "contents": [
+                { "videoRenderer": { "videoId": "vid00000006", "title": { "runs": [{ "text": "Lentejas de toda la vida" }] }, "lengthText": { "simpleText": "9:10" },
+                    "viewCountText": { "simpleText": "3 mil visualizaciones" }, "publishedTimeText": { "simpleText": "hace 1 día" } } },
+                { "shortsLockupViewModel": { "onTap": { "innertubeCommand": { "reelWatchEndpoint": { "videoId": "vid0000000s" } } },
+                    "overlayMetadata": { "primaryText": { "content": "Un corto" }, "secondaryText": { "content": "9 mil visualizaciones" } } } },
+                { "continuationItemRenderer": { "continuationEndpoint": { "continuationCommand": { "token": "WEB-2" } } } } ] })),
         "/youtubei/v1/browse" => bien(match (v["browseId"].as_str(), v["continuation"].as_str()) {
             (Some("FEsubscriptions"), _) => {
                 let canal = |n: &str, t: &str, nuevo: bool| json!({ "tabRenderer": { "title": n,
@@ -119,7 +127,7 @@ fn responder(ruta: &str, cuerpo: &str) -> (u16, String) {
                 lista("WL", "Watch later", ""), lista("PLviaje", "Viaje a Asturias", "12 vídeos"), lista("PLcocina", "Cocina de los domingos", "48 vídeos")] } }),
             (Some("UColla"), _) => json!({
                 "channelHeaderRenderer": { "title": { "simpleText": "La Olla Lenta" }, "subscribeButtonRenderer": { "subscribed": true } },
-                "contents": estante(if v["params"].is_null() { videos() } else { vec![videos().remove(1)] }) }),
+                "contents": estante(videos()) }),
             (Some(_), _) => json!({ "contents": { "sectionListRenderer": {
                 "contents": [estante(videos()), estante(vec![videos().remove(0)])], "continuations": continuacion("MAS") } } }),
             (_, Some("MAS")) => json!({ "continuationContents": { "sectionListContinuation": { "contents": [estante(vec![

@@ -12,6 +12,11 @@ pub const CLIENTE_NUMERO: &str = "7";
 pub const VERSION: &str = "7.20260901.15.00";
 pub const AGENTE: &str = "Mozilla/5.0 (Linux armeabi-v7a; Android 7.1.2; Fire OS 6.0) Cobalt/22.lts.3.306369-gold (unlike Gecko) v8/8.8.278.8-jit gles Starboard/13, Amazon_ATV_mediatek8695_2019/NS6294 (Amazon, AFTMM, Wireless) com.amazon.firetv.youtube/22.3.r2.v66.0";
 
+/// The website, for the tabs of a channel, which the TV app does not have.
+pub const VERSION_WEB: &str = "2.20260901.00.00";
+pub const AGENTE_WEB: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/150.0.0.0 Safari/537.36";
+
 pub const PORTADA: &str = "default";
 pub const SUSCRIPCIONES: &str = "FEsubscriptions";
 pub const HISTORIAL: &str = "FEhistory";
@@ -24,7 +29,6 @@ pub const JUEGOS: &str = "FEtopics_gaming";
 pub const NOTICIAS: &str = "FEtopics_news";
 pub const DEPORTES: &str = "FEtopics_sports";
 pub const DIRECTOS: &str = "FEtopics_live";
-pub const CINE: &str = "FEtopics_movies";
 
 /// Tabs of a channel.
 pub const CANAL_VIDEOS: &str = "EgZ2aWRlb3PyBgQKAjoA";

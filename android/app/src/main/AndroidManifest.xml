@@ -8,6 +8,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 
+    <!-- Los controles de la notificación, al seguir sonando con la pantalla apagada. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!-- También en ordenador, tableta y Samsung DeX. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
@@ -34,13 +37,20 @@
         <activity
             android:name=".ReproductorActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density"
+            android:autoRemoveFromRecents="true"
             android:exported="false"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
+            android:taskAffinity="app.butaca.reproductor"
             android:theme="@style/Butaca.Reproductor" />
 
         <service
             android:name=".TeleService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <service
+            android:name=".FondoService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 

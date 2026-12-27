@@ -466,6 +466,7 @@ dependencies = [
  "butaca-youtube",
  "image",
  "jni 0.21.1",
+ "serde",
  "serde_json",
  "slint",
  "slint-build",

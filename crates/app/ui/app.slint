@@ -4,6 +4,8 @@ import { Listado, Pantalla, Fila, Clase } from "listado.slint";
 
 export { Pantalla, Fila, Clase }
 
+export struct ListaMarcada { titulo: string, marcada: bool }
+
 component Pestana inherits Rectangle {
     in property <image> icono;
     in property <string> nombre;
@@ -58,7 +60,7 @@ component Lateral inherits Rectangle {
     zona := TouchArea { mouse-cursor: pointer; clicked => { root.pulsada(); } }
 }
 
-component OpcionTele inherits Rectangle {
+component Opcion inherits Rectangle {
     in property <string> nombre;
     in property <image> icono;
     in property <bool> elegida;
@@ -173,6 +175,42 @@ export component Ventana inherits Window {
     in property <float> tele-duracion;
     in property <string> mensaje;
 
+    // Sections of the home page: 0 is the user's own.
+    in property <int> seccion;
+    callback elegir-seccion(int);
+
+    // Search
+    in property <[string]> sugerencias;
+    in property <int> sugerencias-propias;
+    out property <bool> escribiendo-ahora: busqueda.activo;
+    callback escribiendo(string);
+    callback olvidar-busquedas;
+
+    // Open channel
+    in property <bool> es-canal;
+    in property <int> canal-pestana;
+    in property <bool> canal-suscrito;
+    in property <bool> canal-se-puede-suscribir;
+    callback elegir-pestana(int);
+    callback suscribir;
+
+    // Menu of a video: 0 closed, 1 options, 2 lists
+    in-out property <int> panel-opciones;
+    in property <string> opciones-titulo;
+    in property <bool> opciones-canal;
+    in property <bool> opciones-interesa;
+    in property <[ListaMarcada]> opciones-listas;
+    callback opciones(int, int);
+    callback opcion(string);
+    callback marcar-lista(int);
+    callback crear-lista(string);
+
+    in property <bool> ver-cortos;
+    callback alternar-cortos;
+    callback pausar-historial(bool);
+    callback borrar-historial;
+    property <bool> confirmar-borrado;
+
     callback pulsada(int, int);
     callback cargar-mas(int);
     callback cargar(int);
@@ -208,6 +246,7 @@ export component Ventana inherits Window {
     teclas := FocusScope {
         key-pressed(e) => {
             if (e.text == Key.Back || e.text == Key.Escape) {
+                if (root.panel-opciones != 0) { root.panel-opciones = 0; return accept; }
                 if (root.panel-teles) { root.panel-teles = false; return accept; }
                 if (root.detalle-abierto) { root.volver(); return accept; }
                 if (root.pestana != 0) { root.ir(0); return accept; }
@@ -284,6 +323,43 @@ export component Ventana inherits Window {
             }
         }
 
+        if root.pestana == 0 && !root.detalle-abierto: Flickable {
+            height: 52px;
+            content-width: secciones.preferred-width;
+            secciones := HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                padding-bottom: 12px;
+                spacing: 8px;
+                alignment: start;
+                for t[i] in ["Para ti", "Música", "Juegos", "Noticias", "Deportes", "Directos"]: Filtro {
+                    texto: t;
+                    activo: root.seccion == i;
+                    pulsado => { root.elegir-seccion(i); }
+                }
+            }
+        }
+
+        if root.detalle-abierto && root.es-canal: VerticalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 12px;
+            spacing: 12px;
+            if root.canal-se-puede-suscribir: HorizontalLayout {
+                alignment: start;
+                Boton { texto: root.canal-suscrito ? "Suscrito" : "Suscribirse"; principal: !root.canal-suscrito; pulsado => { root.suscribir(); } }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for t[i] in ["Vídeos", "Directos", "Shorts", "Listas"]: Filtro {
+                    texto: t;
+                    activo: root.canal-pestana == i;
+                    pulsado => { root.elegir-pestana(i); }
+                }
+            }
+        }
+
         if root.pestana == 1 && !root.detalle-abierto: HorizontalLayout {
             height: 56px;
             padding-left: 16px;
@@ -304,6 +380,7 @@ export component Ventana inherits Window {
             busqueda := Campo {
                 indicacion: "Busca o pega un enlace de YouTube";
                 aceptado(t) => { root.buscar(t); teclas.focus(); }
+                cambiado(t) => { root.escribiendo(t); }
             }
         }
 
@@ -317,9 +394,31 @@ export component Ventana inherits Window {
                 pantalla: p;
                 vacio: i == 3 ? "Escribe algo para buscar." : "No hay nada por aquí.";
                 pulsada(n) => { root.pulsada(i, n); }
+                opciones(n) => { root.opciones(i, n); }
                 cargar-mas => { root.cargar-mas(i); }
                 reintentar => { root.cargar(i + 10); }
                 conectar => { root.ir(4); root.conectar(); }
+            }
+
+            if root.pestana == 2 && !root.detalle-abierto && busqueda.activo && root.sugerencias.length > 0: Rectangle {
+                background: Tema.fondo;
+                TouchArea { }
+                ScrollView {
+                    width: 100%;
+                    height: 100%;
+                    content-width: self.width;
+                    VerticalLayout {
+                        alignment: start;
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        for t[i] in root.sugerencias: Opcion {
+                            nombre: t;
+                            icono: i < root.sugerencias-propias ? @image-url("iconos/reloj.svg") : @image-url("iconos/buscar.svg");
+                            pulsada => { root.consulta = t; root.buscar(t); teclas.focus(); }
+                        }
+                        if root.consulta == "": Opcion { nombre: "Borrar estas búsquedas"; icono: @image-url("iconos/cerrar.svg"); pulsada => { root.olvidar-busquedas(); } }
+                    }
+                }
             }
 
             ScrollView {
@@ -368,6 +467,21 @@ export component Ventana inherits Window {
                         if root.codigo != "": Boton { texto: "Cancelar"; pulsado => { root.cancelar-conexion(); } }
                         if root.aviso-cuenta != "": Text { text: root.aviso-cuenta; color: Tema.acento; font-size: 15px; wrap: word-wrap; }
                         if root.conectada: Boton { texto: "Desconectar la cuenta"; pulsado => { root.cerrar-sesion(); } }
+                    }
+
+                    Apartado {
+                        titulo: "Contenido";
+                        Boton { texto: root.ver-cortos ? "Ocultar los Shorts" : "Mostrar también los Shorts"; pulsado => { root.alternar-cortos(); } }
+                        if root.conectada: Boton { texto: "Pausar el historial de YouTube"; pulsado => { root.pausar-historial(true); } }
+                        if root.conectada: Boton { texto: "Volver a guardar el historial"; pulsado => { root.pausar-historial(false); } }
+                        if root.conectada: Boton {
+                            texto: root.confirmar-borrado ? "Tocar otra vez para borrarlo todo" : "Borrar el historial de YouTube";
+                            principal: root.confirmar-borrado;
+                            pulsado => {
+                                if (root.confirmar-borrado) { root.borrar-historial(); }
+                                root.confirmar-borrado = !root.confirmar-borrado;
+                            }
+                        }
                     }
 
                     Apartado {
@@ -453,12 +567,59 @@ export component Ventana inherits Window {
                 padding: 18px;
                 spacing: 6px;
                 Text { text: "Ver en"; color: Tema.texto; font-size: 20px; font-weight: 700; height: 36px; }
-                OpcionTele { nombre: "Este dispositivo"; icono: @image-url("iconos/movil.svg"); elegida: root.tele-elegida == -1; pulsada => { root.elegir-tele(-1); } }
-                for t[i] in root.teles: OpcionTele { nombre: t; icono: @image-url("iconos/tele.svg"); elegida: root.tele-elegida == i; pulsada => { root.elegir-tele(i); } }
+                Opcion { nombre: "Este dispositivo"; icono: @image-url("iconos/movil.svg"); elegida: root.tele-elegida == -1; pulsada => { root.elegir-tele(-1); } }
+                for t[i] in root.teles: Opcion { nombre: t; icono: @image-url("iconos/tele.svg"); elegida: root.tele-elegida == i; pulsada => { root.elegir-tele(i); } }
                 Parrafo {
                     text: root.buscando-teles ? "Buscando teles en tu wifi…" : root.teles.length == 0 ? "No aparece ninguna tele. Enciéndela y comprueba que está en la misma wifi que este dispositivo." : "Mantén este dispositivo en la misma wifi. Puedes apagar la pantalla.";
                 }
                 Boton { texto: "Volver a buscar"; activo: !root.buscando-teles; pulsado => { root.buscar-teles(); } }
+            }
+        }
+    }
+
+    if root.panel-opciones != 0: Rectangle {
+        background: #000000b3;
+        TouchArea { clicked => { root.panel-opciones = 0; } }
+        Rectangle {
+            width: min(parent.width - 32px, 420px);
+            height: min(cuerpo.preferred-height, parent.height - 64px);
+            border-radius: 20px;
+            background: Tema.alzado;
+            clip: true;
+            TouchArea { }
+            ScrollView {
+                width: 100%;
+                height: 100%;
+                content-width: self.width;
+                cuerpo := VerticalLayout {
+                    padding: 18px;
+                    spacing: 4px;
+                    Text { text: root.opciones-titulo; color: Tema.texto; font-size: 17px; font-weight: 700; wrap: word-wrap; }
+                    Rectangle { height: 8px; }
+                    if root.panel-opciones == 1: VerticalLayout {
+                        spacing: 4px;
+                        if root.conectada: Opcion { nombre: "Ver más tarde"; icono: @image-url("iconos/reloj.svg"); pulsada => { root.opcion("despues"); } }
+                        if root.conectada: Opcion { nombre: "Guardar en una lista"; icono: @image-url("iconos/lista.svg"); pulsada => { root.opcion("listas"); } }
+                        if root.opciones-canal: Opcion { nombre: "Ir al canal"; icono: @image-url("iconos/cuenta.svg"); pulsada => { root.opcion("canal"); } }
+                        Opcion { nombre: "Ver en la tele"; icono: @image-url("iconos/tele.svg"); pulsada => { root.opcion("tele"); } }
+                        Opcion { nombre: "Compartir"; icono: @image-url("iconos/compartir.svg"); pulsada => { root.opcion("compartir"); } }
+                        if root.conectada && root.opciones-interesa: Opcion { nombre: "No me interesa"; icono: @image-url("iconos/no.svg"); pulsada => { root.opcion("no-interesa"); } }
+                    }
+                    if root.panel-opciones == 2: VerticalLayout {
+                        spacing: 4px;
+                        if root.opciones-listas.length == 0: Parrafo { text: "Cargando tus listas…"; }
+                        for l[i] in root.opciones-listas: Opcion {
+                            nombre: l.titulo;
+                            icono: l.marcada ? @image-url("iconos/marca.svg") : @image-url("iconos/mas.svg");
+                            elegida: l.marcada;
+                            pulsada => { root.marcar-lista(i); }
+                        }
+                        Rectangle { height: 8px; }
+                        Campo { indicacion: "Nombre de una lista nueva"; aceptado(t) => { root.crear-lista(t); } }
+                        Rectangle { height: 6px; }
+                        Boton { texto: "Hecho"; pulsado => { root.panel-opciones = 0; } }
+                    }
+                }
             }
         }
     }
