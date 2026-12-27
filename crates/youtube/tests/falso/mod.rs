@@ -38,6 +38,26 @@ fn lista(id: &str, titulo: &str, detalle: &str) -> Value {
     } })
 }
 
+/// The kind of card that searches bring since the end of 2026.
+pub fn ficha_nueva(tipo: &str, id: &str, titulo: &str, partes: &[(&str, &str)], duracion: &str) -> Value {
+    let partes: Vec<Value> = partes
+        .iter()
+        .map(|(corto, largo)| match *largo {
+            "" => json!({ "text": { "content": corto } }),
+            _ => json!({ "text": { "content": corto }, "accessibilityLabel": largo }),
+        })
+        .collect();
+    let estilo = if duracion == "EN DIRECTO" { "THUMBNAIL_OVERLAY_BADGE_STYLE_LIVE" } else { "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT" };
+    json!({ "lockupViewModel": {
+        "contentType": format!("LOCKUP_CONTENT_TYPE_{tipo}"), "contentId": id,
+        "contentImage": { "thumbnailViewModel": {
+            "image": { "sources": [{ "url": "https://ejemplo/i.jpg", "width": 320 }] },
+            "overlays": [{ "thumbnailBottomOverlayViewModel": { "badges": [{ "thumbnailBadgeViewModel": { "text": duracion, "badgeStyle": estilo } }] } }] } },
+        "metadata": { "lockupMetadataViewModel": { "title": { "content": titulo },
+            "metadata": { "contentMetadataViewModel": { "metadataRows": [{ "metadataParts": partes }] } } } },
+    } })
+}
+
 fn continuacion(t: &str) -> Value {
     json!([{ "nextContinuationData": { "continuation": t } }])
 }
@@ -75,7 +95,13 @@ fn responder(ruta: &str, cuerpo: &str) -> (u16, String) {
             { "accountItem": { "accountName": { "simpleText": "Lucía Prado" }, "isSelected": true } }] })),
         "/youtubei/v1/navigation/resolve_url" => bien(json!({ "endpoint": { "browseEndpoint": { "browseId": "UCresuelto" } } })),
         "/youtubei/v1/search" => bien(json!({ "contents": { "sectionListRenderer": {
-            "contents": [estante(vec![videos().remove(1), lista("PLbusca", "Recetas de cuchara", "La Olla Lenta")])], "continuations": continuacion("BUSCA-2") } } })),
+            "contents": [estante(vec![
+                videos().remove(1),
+                lista("PLbusca", "Recetas de cuchara", "La Olla Lenta"),
+                ficha_nueva("SHORT", "vid0000000s", "Un corto", &[("Alguien", "")], ""),
+                ficha_nueva("VIDEO", "vid00000005", "Pan de masa madre sin amasar", &[("La Olla Lenta", ""), ("9,1 K", "9,1 mil visualizaciones"), ("hace 1 a", "hace 1 año")], "12:20"),
+                ficha_nueva("CHANNEL", "UColla", "La Olla Lenta", &[("52 K", "52 mil suscriptores")], ""),
+            ])], "continuations": continuacion("BUSCA-2") } } })),
         "/youtubei/v1/browse" => bien(match (v["browseId"].as_str(), v["continuation"].as_str()) {
             (Some("FEsubscriptions"), _) => {
                 let canal = |n: &str, t: &str, nuevo: bool| json!({ "tabRenderer": { "title": n,

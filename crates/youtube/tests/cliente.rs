@@ -92,7 +92,10 @@ fn sin_cuenta_se_puede_buscar_y_abrir_enlaces() {
     let f = falso::arrancar();
     let c = Cliente::con_direccion(&directorio("anonimo"), &f.base);
     let p = c.buscar("cocido").unwrap();
-    assert_eq!((p.videos.len(), p.colecciones.len()), (1, 1));
+    assert_eq!((p.videos.len(), p.colecciones.len()), (2, 2), "los cortos no cuentan");
+    assert_eq!((p.videos[1].canal.as_str(), p.videos[1].duracion.as_str()), ("La Olla Lenta", "12:20"));
+    assert_eq!(p.videos[1].detalle, "9,1 mil visualizaciones · hace 1 año");
+    assert_eq!(p.colecciones[1].origen, Origen::Pagina("UColla".into()));
     assert_eq!(p.colecciones[0].origen, Origen::Pagina("VLPLbusca".into()));
     assert!(f.peticiones.lock().unwrap().iter().all(|p| p.contains("[-]")));
     let canal = c.resolver_enlace("https://www.youtube.com/@obrapublica").unwrap();

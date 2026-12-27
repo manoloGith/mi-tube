@@ -33,7 +33,7 @@ fn primeras<'a>(v: &'a Value, clave: &str, salida: &mut Vec<&'a Value>) {
 fn aligerar(v: &mut Value) {
     match v {
         Value::Object(o) => {
-            o.retain(|k, _| !k.contains("racking") && !["menu", "onLongPressCommand", "accessibility", "onFocusCommand"].contains(&k.as_str()));
+            o.retain(|k, _| !k.contains("racking") && !["menu", "onLongPressCommand", "accessibility", "onFocusCommand", "itemPlayback", "rendererContext", "metadataStyling"].contains(&k.as_str()));
             o.values_mut().for_each(aligerar);
         }
         Value::Array(a) => a.iter_mut().for_each(aligerar),
@@ -47,6 +47,7 @@ fn main() {
     c.pedir_codigo().unwrap();
     for (ruta, cuerpo) in [
         ("search", json!({ "query": "telescopio" })),
+        ("search", json!({ "query": "nasa canal lista de reproducción" })),
         ("browse", json!({ "browseId": "UCLA_DiR1FfKNvjuUpBHmylQ" })),
     ] {
         println!("FORMA {ruta} {cuerpo}");
@@ -63,11 +64,23 @@ fn main() {
         for clave in ["tileRenderer", "compactVideoRenderer", "videoRenderer", "lockupViewModel"] {
             let mut fichas = Vec::new();
             primeras(&v, clave, &mut fichas);
-            for f in fichas.into_iter().take(2) {
+            // One of each kind.
+            let mut vistos = Vec::new();
+            fichas.retain(|f| {
+                let nuevo = !vistos.contains(&&f["contentType"]);
+                vistos.push(&f["contentType"]);
+                nuevo
+            });
+            for f in fichas {
                 let mut f = f.clone();
                 aligerar(&mut f);
                 println!("FORMA {clave} {}", serde_json::to_string(&f).unwrap());
             }
+        }
+        for clave in ["channelHeaderRenderer", "entityMetadataRenderer"] {
+            let mut cabeceras = Vec::new();
+            primeras(&v, clave, &mut cabeceras);
+            cabeceras.iter().for_each(|c| println!("FORMA {clave} {}", c["title"]));
         }
         if n.len() < 6 {
             let mut v = v.clone();

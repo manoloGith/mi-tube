@@ -8,8 +8,15 @@ use serde_json::Value;
 
 pub fn pagina(v: &Value) -> Pagina {
     let mut p = Pagina { siguiente: continuacion(v), ..Default::default() };
-    recorrer(v, "tileRenderer", &mut |ficha| leer_ficha(ficha, &mut p));
+    // YouTube is moving from the first kind of card to the second, page by page.
+    recorrer(v, "tileRenderer", &mut |f| leer_ficha(f, &mut p));
+    recorrer(v, "lockupViewModel", &mut |f| leer_ficha_nueva(f, &mut p));
     recorrer(v, "entityMetadataRenderer", &mut |e| {
+        if p.titulo.is_empty() {
+            p.titulo = texto(&e["title"]);
+        }
+    });
+    recorrer(v, "channelHeaderRenderer", &mut |e| {
         if p.titulo.is_empty() {
             p.titulo = texto(&e["title"]);
         }
@@ -57,7 +64,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
     let datos = &f["metadata"]["tileMetadataRenderer"];
     let cabecera = &f["header"]["tileHeaderRenderer"];
     let titulo = texto(&datos["title"]);
-    let lineas = lineas(datos);
+    let mut lineas = lineas(datos);
     let orden = &f["onSelectCommand"];
     let id = f["contentId"].as_str().unwrap_or("");
 
@@ -73,9 +80,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
                 miniatura: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
                 ..Default::default()
             };
-            let mut lineas = lineas.into_iter();
-            v.canal = lineas.next().unwrap_or_default();
-            v.detalle = lineas.next().unwrap_or_default();
+            repartir(&mut lineas, &mut v);
             for capa in cabecera["thumbnailOverlays"].as_array().into_iter().flatten() {
                 let tiempo = &capa["thumbnailOverlayTimeStatusRenderer"];
                 if tiempo.is_object() {
@@ -86,10 +91,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
                     v.visto = n.min(100) as u8;
                 }
             }
-            // The same video may come in two shelves of the home page.
-            if !p.videos.iter().any(|o| o.id == v.id) {
-                p.videos.push(v);
-            }
+            anadir(v, p);
         }
         "TILE_CONTENT_TYPE_PLAYLIST" | "TILE_CONTENT_TYPE_CHANNEL" => {
             let destino = orden["browseEndpoint"]["browseId"]
@@ -105,7 +107,7 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
                 p.colecciones.push(Coleccion {
                     origen: Origen::Pagina(destino),
                     titulo,
-                    detalle: lineas.join(" · "),
+                    detalle: lineas.concat().join(" · "),
                     miniatura: miniatura(&cabecera["thumbnail"]),
                 });
             }
@@ -115,7 +117,85 @@ fn leer_ficha(f: &Value, p: &mut Pagina) {
     }
 }
 
-fn lineas(datos: &Value) -> Vec<String> {
+fn leer_ficha_nueva(f: &Value, p: &mut Pagina) {
+    let datos = &f["metadata"]["lockupMetadataViewModel"];
+    let titulo = texto(&datos["title"]);
+    let id = f["contentId"].as_str().unwrap_or("");
+    if id.is_empty() || titulo.is_empty() {
+        return;
+    }
+    let mut lineas: Vec<Vec<String>> = datos["metadata"]["contentMetadataViewModel"]["metadataRows"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|fila| {
+            let partes = fila["metadataParts"].as_array().into_iter().flatten();
+            // The label is the long version: "688 mil visualizaciones" instead of "688 K".
+            let leer = |p: &Value| p["accessibilityLabel"].as_str().map_or_else(|| texto(&p["text"]), str::to_owned);
+            partes.map(leer).filter(|t| !t.is_empty()).collect()
+        })
+        .filter(|l: &Vec<String>| !l.is_empty())
+        .collect();
+
+    match f["contentType"].as_str().unwrap_or("") {
+        "LOCKUP_CONTENT_TYPE_VIDEO" => {
+            let mut v = Video {
+                id: id.into(),
+                titulo,
+                miniatura: format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg"),
+                ..Default::default()
+            };
+            repartir(&mut lineas, &mut v);
+            recorrer(&f["contentImage"], "thumbnailBadgeViewModel", &mut |b| {
+                let t = texto(&b["text"]);
+                if b["badgeStyle"].as_str().is_some_and(|e| e.ends_with("_LIVE")) {
+                    v.directo = true;
+                    v.duracion = "EN DIRECTO".into();
+                } else if v.duracion.is_empty() && t.contains(':') {
+                    v.duracion = t;
+                }
+            });
+            recorrer(&f["contentImage"], "thumbnailOverlayProgressBarViewModel", &mut |b| {
+                v.visto = b["startPercent"].as_u64().unwrap_or(0).min(100) as u8;
+            });
+            anadir(v, p);
+        }
+        tipo @ ("LOCKUP_CONTENT_TYPE_PLAYLIST" | "LOCKUP_CONTENT_TYPE_PODCAST" | "LOCKUP_CONTENT_TYPE_CHANNEL") => {
+            let canal = tipo.ends_with("CHANNEL");
+            let mut imagen = String::new();
+            recorrer(&f["contentImage"], "image", &mut |i| {
+                if imagen.is_empty() {
+                    imagen = miniatura(i);
+                }
+            });
+            p.colecciones.push(Coleccion {
+                origen: Origen::Pagina(if canal || id.starts_with("VL") { id.into() } else { format!("VL{id}") }),
+                titulo,
+                detalle: lineas.concat().join(" · "),
+                miniatura: imagen,
+            });
+        }
+        _ => {}
+    }
+}
+
+/// The channel comes first, sometimes on a line of its own and sometimes followed by the rest.
+fn repartir(lineas: &mut [Vec<String>], v: &mut Video) {
+    if let Some(primera) = lineas.first_mut() {
+        v.canal = primera.remove(0);
+        v.detalle = lineas.concat().join(" · ");
+    }
+}
+
+/// The same video may come in two shelves of the home page.
+fn anadir(v: Video, p: &mut Pagina) {
+    if !p.videos.iter().any(|o| o.id == v.id) {
+        p.videos.push(v);
+    }
+}
+
+/// Texts of each line. No line is empty.
+fn lineas(datos: &Value) -> Vec<Vec<String>> {
     datos["lines"]
         .as_array()
         .into_iter()
@@ -130,11 +210,10 @@ fn lineas(datos: &Value) -> Vec<String> {
                     let t = texto(&i["text"]);
                     if t.is_empty() { texto(&i["badge"]["metadataBadgeRenderer"]["label"]) } else { t }
                 })
-                .filter(|t| !matches!(t.trim(), "" | "•" | "·"))
-                .collect::<Vec<_>>()
-                .join(" · ")
+                .filter(|t| !matches!(t.as_str(), "" | "•" | "·"))
+                .collect()
         })
-        .filter(|l| !l.is_empty())
+        .filter(|l: &Vec<String>| !l.is_empty())
         .collect()
 }
 
@@ -175,9 +254,9 @@ fn recorrer<'a>(v: &'a Value, clave: &str, f: &mut dyn FnMut(&'a Value)) {
     }
 }
 
-/// Texts come as a plain string, as `simpleText` or split into `runs`.
+/// Texts come as a plain string, as `simpleText`, as `content` or split into `runs`.
 fn texto(v: &Value) -> String {
-    if let Some(t) = v.as_str().or_else(|| v["simpleText"].as_str()) {
+    if let Some(t) = v.as_str().or(v["simpleText"].as_str()).or(v["content"].as_str()) {
         return t.trim().into();
     }
     let trozos = v["runs"].as_array().into_iter().flatten();
@@ -186,7 +265,7 @@ fn texto(v: &Value) -> String {
 
 /// The smallest picture that still looks sharp on a list row.
 fn miniatura(v: &Value) -> String {
-    let todas = v["thumbnails"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+    let todas = v["thumbnails"].as_array().or(v["sources"].as_array()).map(Vec::as_slice).unwrap_or(&[]);
     let elegida = todas.iter().find(|t| t["width"].as_u64() >= Some(300)).or(todas.last());
     let url = elegida.and_then(|t| t["url"].as_str()).unwrap_or("");
     if url.starts_with("//") { format!("https:{url}") } else { url.into() }
