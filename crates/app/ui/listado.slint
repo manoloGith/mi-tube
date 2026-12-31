@@ -23,6 +23,8 @@ export struct Pantalla {
     cargando: bool,
     aviso: string,
     pide-cuenta: bool,
+    // Goes up by one when another list takes the place of this one.
+    lista: int,
 }
 
 component Video inherits Rectangle {
@@ -169,7 +171,7 @@ component Mas inherits Rectangle {
     Boton { width: parent.width - 32px; height: 48px; texto: "Cargar más"; pulsado => { root.pulsado(); } }
 }
 
-export component Listado inherits Rectangle {
+component Filas inherits Rectangle {
     in property <Pantalla> pantalla;
     in property <string> vacio: "No hay nada por aquí.";
     callback pulsada(int);
@@ -232,5 +234,40 @@ export component Listado inherits Rectangle {
         }
         if root.pantalla.pide-cuenta: Boton { texto: "Conectar mi cuenta"; principal: true; pulsado => { root.conectar(); } }
         if root.pantalla.aviso != "" && !root.pantalla.pide-cuenta: Boton { texto: "Reintentar"; pulsado => { root.reintentar(); } }
+    }
+}
+
+export component Listado inherits Rectangle {
+    in property <Pantalla> pantalla;
+    in property <string> vacio: "No hay nada por aquí.";
+    callback pulsada(int);
+    callback opciones(int);
+    callback cargar-mas;
+    callback reintentar;
+    callback conectar;
+
+    // One or the other, so that each list is made anew and starts at its top. Setting the position
+    // of the old one is not enough: if it was still moving, it would go on from there.
+    if mod(pantalla.lista, 2) == 0: Filas {
+        width: 100%;
+        height: 100%;
+        pantalla: root.pantalla;
+        vacio: root.vacio;
+        pulsada(n) => { root.pulsada(n); }
+        opciones(n) => { root.opciones(n); }
+        cargar-mas => { root.cargar-mas(); }
+        reintentar => { root.reintentar(); }
+        conectar => { root.conectar(); }
+    }
+    if mod(pantalla.lista, 2) == 1: Filas {
+        width: 100%;
+        height: 100%;
+        pantalla: root.pantalla;
+        vacio: root.vacio;
+        pulsada(n) => { root.pulsada(n); }
+        opciones(n) => { root.opciones(n); }
+        cargar-mas => { root.cargar-mas(); }
+        reintentar => { root.reintentar(); }
+        conectar => { root.conectar(); }
     }
 }

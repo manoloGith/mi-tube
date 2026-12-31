@@ -30,6 +30,8 @@ slint = { version = "1.19", default-features = false, features = ["backend-winit
 
 [dev-dependencies]
 tiny_http = "0.12"
+# Only to imitate a finger; the version goes with that of slint.
+i-slint-core = { version = "1.19", default-features = false }
 
 [build-dependencies]
 slint-build = "1.19"

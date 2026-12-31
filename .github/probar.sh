@@ -21,7 +21,12 @@ adb shell input swipe 150 560 150 260 400; sleep 3; foto video-abajo
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1; sleep 5; foto video-apaisado
 adb shell settings put system user_rotation 0; sleep 2
-adb shell input keyevent KEYCODE_ESCAPE; sleep 3
+# Al volver del reproductor, que oculta las barras, la cabecera no debe quedar debajo de ellas.
+adb shell input keyevent KEYCODE_BACK; sleep 3; foto vuelta
+abrir "https://youtu.be/aqz-KE-bpKQ"; sleep 12
+adb shell settings put system user_rotation 1; sleep 4
+adb shell input keyevent KEYCODE_BACK; sleep 2; foto vuelta-apaisada
+adb shell settings put system user_rotation 0; sleep 4; foto vuelta-derecha
 adb shell wm size 1920x1080; adb shell wm density 160; sleep 6; foto escritorio
 abrir "https://youtu.be/aqz-KE-bpKQ"; sleep 20; foto video-escritorio
 echo "PROCESO $(adb shell pidof app.butaca)"

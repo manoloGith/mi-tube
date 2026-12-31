@@ -3,6 +3,8 @@ name: Compilar APK
 on:
   push:
     branches: [main]
+    # Una etiqueta como v0.1.0-beta.1 publica además la versión.
+    tags: ["v*"]
     paths-ignore: ["**.md"]
   workflow_dispatch:
     inputs:
@@ -12,7 +14,7 @@ on:
         default: false
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: apk-${{ github.ref }}
@@ -98,6 +100,7 @@ jobs:
         working-directory: android
         env:
           BUTACA_VERSION: ${{ github.run_number }}
+          BUTACA_NOMBRE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
           extra=()
           if [ "${{ inputs.ultimo_extractor }}" = "true" ]; then
@@ -113,3 +116,16 @@ jobs:
           path: butaca-${{ github.run_number }}.apk
           archive: false
           if-no-files-found: error
+
+      - name: Publicar la versión
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIQUETA: ${{ github.ref_name }}
+        run: |
+          mv "butaca-${{ github.run_number }}.apk" "butaca-${ETIQUETA#v}.apk"
+          extra=()
+          case "$ETIQUETA" in *-*) extra+=(--prerelease) ;; esac
+          notas=".github/notas/$ETIQUETA.md"
+          if [ -f "$notas" ]; then extra+=(--notes-file "$notas"); else extra+=(--generate-notes); fi
+          gh release create "$ETIQUETA" "butaca-${ETIQUETA#v}.apk" --verify-tag --title "Butaca ${ETIQUETA#v}" "${extra[@]}"

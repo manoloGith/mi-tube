@@ -481,11 +481,13 @@ impl App {
     }
 
     fn poner_detalle(&self, e: Estado) {
+        let lista = self.pantallas.row_data(DETALLE).map_or(0, |p| p.lista + 1);
         self.pantallas.set_row_data(
             DETALLE,
             Pantalla {
                 titulo: e.titulo.as_str().into(),
                 filas: ModelRc::from(e.filas.clone()),
+                lista,
                 colecciones: e.contenidos.iter().filter(|c| matches!(c, Contenido::Coleccion(_))).count() as i32,
                 ..Default::default()
             },

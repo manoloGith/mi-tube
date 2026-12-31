@@ -13,7 +13,7 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = System.getenv("BUTACA_VERSION")?.toInt() ?: 1
-        versionName = "0.1.${versionCode}"
+        versionName = System.getenv("BUTACA_NOMBRE")?.removePrefix("v")?.ifEmpty { null } ?: "0.1.${versionCode}"
         ndk { abiFilters += providers.gradleProperty("abi").getOrElse("arm64-v8a") }
     }
 

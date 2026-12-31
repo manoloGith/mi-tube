@@ -6,9 +6,10 @@ No tiene relación con YouTube ni con Google. Ver vídeos sin anuncios fuera de 
 
 ## Instalar
 
-1. En la pestaña **Actions**, abre la última ejecución de «Compilar APK» que tenga la marca verde.
-2. En **Artifacts**, descarga `butaca-N.apk`. Hay que tener la sesión de GitHub iniciada.
-3. Ábrelo en el móvil y permite instalar apps desde el navegador si Android lo pide.
+1. En [Releases](https://github.com/manoloGith/mi-tube/releases), descarga el archivo `.apk` de la versión más reciente.
+2. Ábrelo en el móvil y permite instalar apps desde el navegador si Android lo pide.
+
+Cada cambio deja también un APK de prueba en **Actions › Compilar APK › Artifacts** (hay que tener la sesión de GitHub iniciada).
 
 Hace falta Android 8 o posterior y un procesador de 64 bits.
 
