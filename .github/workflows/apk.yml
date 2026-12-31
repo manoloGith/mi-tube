@@ -124,8 +124,16 @@ jobs:
           ETIQUETA: ${{ github.ref_name }}
         run: |
           mv "butaca-${{ github.run_number }}.apk" "butaca-${ETIQUETA#v}.apk"
-          extra=()
-          case "$ETIQUETA" in *-*) extra+=(--prerelease) ;; esac
+          apk="butaca-${ETIQUETA#v}.apk"
+          datos=(--title "Butaca ${ETIQUETA#v}")
+          case "$ETIQUETA" in *-*) datos+=(--prerelease) ;; esac
           notas=".github/notas/$ETIQUETA.md"
-          if [ -f "$notas" ]; then extra+=(--notes-file "$notas"); else extra+=(--generate-notes); fi
-          gh release create "$ETIQUETA" "butaca-${ETIQUETA#v}.apk" --verify-tag --title "Butaca ${ETIQUETA#v}" "${extra[@]}"
+          if [ -f "$notas" ]; then datos+=(--notes-file "$notas"); fi
+          # Si la versión se ha creado desde la web de GitHub, solo falta completarla.
+          if gh release view "$ETIQUETA" > /dev/null 2>&1; then
+            gh release upload "$ETIQUETA" "$apk" --clobber
+            gh release edit "$ETIQUETA" "${datos[@]}"
+          else
+            [ -f "$notas" ] || datos+=(--generate-notes)
+            gh release create "$ETIQUETA" "$apk" --verify-tag "${datos[@]}"
+          fi
